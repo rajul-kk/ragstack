@@ -21,3 +21,22 @@ def test_config_defaults(monkeypatch):
     assert cfg_mod.settings.chunk_size == 800
     assert cfg_mod.settings.chunk_overlap == 150
     assert cfg_mod.settings.anthropic_api_key == "test-key"
+
+
+# ---------------------------------------------------------------------------
+# Task 3 — ingestion
+# ---------------------------------------------------------------------------
+
+def test_chunk_section_id_preservation(sample_pdf):
+    from shared.ingestion import PDFIngestor
+
+    ingestor = PDFIngestor(chunk_size=200, chunk_overlap=20)
+    chunks = ingestor.ingest(sample_pdf, metadata={"ticker": "TEST"})
+
+    assert len(chunks) > 0, "Expected at least one chunk"
+    for chunk in chunks:
+        assert chunk.section_id is not None
+        assert chunk.section_id != ""
+        assert chunk.section_id != "UNKNOWN"  # headings were present
+        assert chunk.source_doc == sample_pdf
+        assert chunk.page >= 1
