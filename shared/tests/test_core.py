@@ -20,3 +20,4 @@ def test_config_defaults(monkeypatch):
     assert cfg_mod.settings.chroma_persist_dir == "./data/chroma"
     assert cfg_mod.settings.chunk_size == 800
     assert cfg_mod.settings.chunk_overlap == 150
+    assert cfg_mod.settings.anthropic_api_key == "test-key"
