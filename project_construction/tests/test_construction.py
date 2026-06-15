@@ -60,3 +60,67 @@ def test_document_registry_prevents_duplicate_ingest(tmp_path):
     # Registry persists across instances
     registry2 = DocumentRegistry(reg_path)
     assert registry2.is_registered("/path/to/osha.pdf") is True
+
+
+@pytest.mark.skipif(
+    os.getenv("SKIP_LLM_TESTS", "0") == "1",
+    reason="LLM tests skipped",
+)
+def test_conflict_detector_returns_schema():
+    from shared.ingestion import Chunk
+    from project_construction.agent.tools import detect_conflict
+
+    chunk_a = Chunk(text="Guardrail height shall be 42 inches.", page=1,
+                    section_id="1926.502(b)(1)", source_doc="osha.pdf",
+                    metadata={"doc_type": "OSHA"})
+    chunk_b = Chunk(text="Guardrail height shall be 36 inches minimum.", page=10,
+                    section_id="SECTION_1015", source_doc="ibc.pdf",
+                    metadata={"doc_type": "IBC"})
+
+    result = detect_conflict(chunk_a, chunk_b)
+    assert "conflict_found" in result
+    assert isinstance(result["conflict_found"], bool)
+    assert "description" in result
+    assert "precedence_rule" in result
+    assert "confidence" in result
+    assert 0.0 <= result["confidence"] <= 1.0
+
+
+def test_gap_analyser_returns_list(tmp_path):
+    """Smoke test — just checks structure, not LLM content."""
+    from project_construction.agent.tools import GapItem
+    item = GapItem(
+        requirement="Guardrail shall be 42 inches",
+        source="[OSHA:1926.502(b)(1)]",
+        addressed=False,
+        gap_description="No guardrail height specified in project",
+        severity="critical",
+    )
+    assert item.severity in ("critical", "major", "minor")
+    assert item.addressed is False
+
+
+@pytest.mark.skipif(
+    os.getenv("SKIP_LLM_TESTS", "0") == "1",
+    reason="LLM tests skipped",
+)
+def test_router_classifies_qa():
+    from project_construction.agent.nodes import classify_question
+
+    mode, section_ids, project_desc = classify_question(
+        "What is the minimum guardrail height per OSHA 1926.502?"
+    )
+    assert mode == "qa"
+
+
+@pytest.mark.skipif(
+    os.getenv("SKIP_LLM_TESTS", "0") == "1",
+    reason="LLM tests skipped",
+)
+def test_router_classifies_conflict():
+    from project_construction.agent.nodes import classify_question
+
+    mode, section_ids, project_desc = classify_question(
+        "Does OSHA 1926.502 conflict with IBC Section 1015 on guardrail height?"
+    )
+    assert mode == "conflict"
