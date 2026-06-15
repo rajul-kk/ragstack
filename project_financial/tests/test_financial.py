@@ -43,3 +43,30 @@ def test_calculator_tool_rejects_non_numeric():
 
     with pytest.raises(ValueError, match="unsafe"):
         run_calculator("1 + 1; print('hi')")
+
+
+def test_verify_node_detects_unverified_numbers():
+    """Verify node should flag numbers not found in source chunks."""
+    from project_financial.agent.nodes import _extract_numbers_from_text, _check_number_in_chunks
+    from shared.ingestion import Chunk
+
+    chunks = [
+        Chunk(text="Revenue was $12,456 million in fiscal 2023.",
+              page=42, section_id="ITEM_7", source_doc="aapl_10k.pdf"),
+    ]
+
+    # Number present in chunks → should be found
+    assert _check_number_in_chunks("12456", chunks) is True
+    assert _check_number_in_chunks("12,456", chunks) is True
+
+    # Number not in chunks → should not be found
+    assert _check_number_in_chunks("99999", chunks) is False
+
+
+def test_extract_numbers_from_text():
+    from project_financial.agent.nodes import _extract_numbers_from_text
+
+    text = "Revenue was $12,456 million and net income was $3,200.5 million."
+    numbers = _extract_numbers_from_text(text)
+    assert "12456" in numbers or "12,456" in numbers
+    assert "3200.5" in numbers or "3,200.5" in numbers
