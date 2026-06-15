@@ -1,0 +1,27 @@
+[project]
+name = "project-financial"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "shared",
+    "sec-edgar-downloader>=0.4.0",
+    "langgraph>=0.2.0",
+    "datasets>=3.0.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[tool.uv.sources]
+shared = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
