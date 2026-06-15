@@ -41,3 +41,33 @@ def test_chunk_section_id_preservation(sample_pdf):
         assert chunk.section_id != ""
         assert chunk.source_doc == sample_pdf
         assert chunk.page >= 1
+
+
+# ---------------------------------------------------------------------------
+# Task 4 — vectorstore
+# ---------------------------------------------------------------------------
+
+def test_hybrid_retrieval_ranking(tmp_path):
+    from shared.ingestion import Chunk
+    from shared.vectorstore import VectorStore
+
+    store = VectorStore("test_hybrid", str(tmp_path / "chroma"))
+    chunks = [
+        Chunk(text="electrical clearance distances overhead power lines", page=1,
+              section_id="SEC_ELEC", source_doc="doc.pdf"),
+        Chunk(text="scaffolding load capacity weight limits per bay",    page=2,
+              section_id="SEC_SCAF", source_doc="doc.pdf"),
+        Chunk(text="PPE personal protective equipment hard hat gloves",  page=3,
+              section_id="SEC_PPE",  source_doc="doc.pdf"),
+        Chunk(text="guardrail height minimum 42 inches fall protection", page=4,
+              section_id="SEC_FALL", source_doc="doc.pdf"),
+        Chunk(text="fire extinguisher placement access egress route",    page=5,
+              section_id="SEC_FIRE", source_doc="doc.pdf"),
+    ]
+    store.add_chunks(chunks)
+
+    results = store.query("guardrail height fall protection", top_k=5)
+
+    assert len(results) > 0
+    # Chunk with exact BM25 match on query terms must rank first
+    assert "guardrail" in results[0].chunk.text.lower()
