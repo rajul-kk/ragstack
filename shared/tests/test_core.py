@@ -34,9 +34,10 @@ def test_chunk_section_id_preservation(sample_pdf):
     chunks = ingestor.ingest(sample_pdf, metadata={"ticker": "TEST"})
 
     assert len(chunks) > 0, "Expected at least one chunk"
+    section_ids = {c.section_id for c in chunks}
+    assert "UNKNOWN" not in section_ids, f"Headings not detected. Got sections: {section_ids}"
     for chunk in chunks:
         assert chunk.section_id is not None
         assert chunk.section_id != ""
-        assert chunk.section_id != "UNKNOWN"  # headings were present
         assert chunk.source_doc == sample_pdf
         assert chunk.page >= 1

@@ -28,6 +28,8 @@ def _slugify(text: str) -> str:
 
 class PDFIngestor:
     def __init__(self, chunk_size: int = 800, chunk_overlap: int = 150) -> None:
+        if chunk_overlap >= chunk_size:
+            raise ValueError(f"chunk_overlap ({chunk_overlap}) must be < chunk_size ({chunk_size})")
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
 
