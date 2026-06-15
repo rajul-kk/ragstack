@@ -24,7 +24,7 @@ class LLMClient:
         for attempt in range(max_retries):
             try:
                 t0 = time.monotonic()
-                result = self._client.messages.create(
+                result, completion = self._client.messages.create_with_completion(
                     model=self.model,
                     max_tokens=4096,
                     system=system,
@@ -32,7 +32,13 @@ class LLMClient:
                     response_model=response_model,
                 )
                 latency_ms = round((time.monotonic() - t0) * 1000, 1)
-                logger.info("llm_complete", model=self.model, latency_ms=latency_ms)
+                logger.info(
+                    "llm_complete",
+                    model=self.model,
+                    latency_ms=latency_ms,
+                    tokens_in=completion.usage.input_tokens,
+                    tokens_out=completion.usage.output_tokens,
+                )
                 return result  # type: ignore[return-value]
             except anthropic.RateLimitError:
                 if attempt == max_retries - 1:
