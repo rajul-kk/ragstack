@@ -70,3 +70,13 @@ def test_extract_numbers_from_text():
     numbers = _extract_numbers_from_text(text)
     assert "12456" in numbers or "12,456" in numbers
     assert "3200.5" in numbers or "3,200.5" in numbers
+
+
+def test_health_endpoint():
+    from fastapi.testclient import TestClient
+    from project_financial.api.main import app
+
+    client = TestClient(app)
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
