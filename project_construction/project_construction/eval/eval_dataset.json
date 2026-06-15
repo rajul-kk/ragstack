@@ -1,0 +1,182 @@
+[
+  {
+    "id": "qa_001",
+    "mode": "qa",
+    "question": "What is the minimum height for guardrail systems on construction sites?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_002",
+    "mode": "qa",
+    "question": "What PPE is required when working with concrete?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_003",
+    "mode": "qa",
+    "question": "What is the maximum height for scaffolding without a permit?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_004",
+    "mode": "qa",
+    "question": "What are the electrical clearance requirements for overhead power lines near scaffolding?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_005",
+    "mode": "qa",
+    "question": "What fall protection is required when working at heights above 6 feet in construction?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_006",
+    "mode": "qa",
+    "question": "What are the stairway requirements for temporary construction stairways?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_007",
+    "mode": "qa",
+    "question": "What are the requirements for personal fall arrest systems?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_008",
+    "mode": "qa",
+    "question": "What fire safety equipment is required on a construction site?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_009",
+    "mode": "qa",
+    "question": "What are the OSHA requirements for excavation safety?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "qa_010",
+    "mode": "qa",
+    "question": "What are the load capacity requirements for construction floor openings?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": null
+  },
+  {
+    "id": "conflict_001",
+    "mode": "conflict",
+    "question": "Is there a conflict between OSHA guardrail height requirements and IBC guardrail requirements for construction?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": [{"conflict_found": true}],
+    "expected_gaps": null
+  },
+  {
+    "id": "conflict_002",
+    "mode": "conflict",
+    "question": "Do OSHA and NFPA 70 conflict on electrical grounding requirements for temporary power?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": [{"conflict_found": true}],
+    "expected_gaps": null
+  },
+  {
+    "id": "conflict_003",
+    "mode": "conflict",
+    "question": "Is there a conflict between OSHA scaffolding load requirements and IBC live load requirements?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": [{"conflict_found": true}],
+    "expected_gaps": null
+  },
+  {
+    "id": "conflict_004",
+    "mode": "conflict",
+    "question": "Do OSHA and IBC have conflicting requirements for stairway handrail height?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": [{"conflict_found": true}],
+    "expected_gaps": null
+  },
+  {
+    "id": "conflict_005",
+    "mode": "conflict",
+    "question": "Is there a conflict between OSHA and NFPA 70 on wire sizing for temporary lighting?",
+    "project_description": null,
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": [{"conflict_found": true}],
+    "expected_gaps": null
+  },
+  {
+    "id": "gap_001",
+    "mode": "gap",
+    "question": "Identify compliance gaps for a 5-story residential building under construction with workers at heights up to 40 feet.",
+    "project_description": "5-story residential building, workers at heights up to 40 feet, scaffolding on exterior, no fall protection plan documented.",
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": [{"severity": "critical"}]
+  },
+  {
+    "id": "gap_002",
+    "mode": "gap",
+    "question": "What safety requirements are missing from a project using temporary electrical panels with no GFCI protection?",
+    "project_description": "Warehouse renovation with temporary 120V electrical panels, no GFCI protection installed, workers using power tools.",
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": [{"severity": "critical"}]
+  },
+  {
+    "id": "gap_003",
+    "mode": "gap",
+    "question": "Identify gaps for a concrete pour operation with no eye protection policy.",
+    "project_description": "Foundation concrete pour, no PPE policy for eye protection, workers mixing concrete by hand.",
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": [{"severity": "major"}]
+  },
+  {
+    "id": "gap_004",
+    "mode": "gap",
+    "question": "What is missing from a scaffolding plan that has no daily inspection requirement?",
+    "project_description": "Multi-level scaffolding system, no documented daily inspection, workers accessing from ground level.",
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": [{"severity": "major"}]
+  },
+  {
+    "id": "gap_005",
+    "mode": "gap",
+    "question": "Identify compliance gaps for a demolition project with no hazard communication program.",
+    "project_description": "Partial building demolition, no hazard communication program, potential asbestos-containing materials present.",
+    "expected_citations": ["FILL_AFTER_INGEST"],
+    "expected_conflicts": null,
+    "expected_gaps": [{"severity": "critical"}]
+  }
+]
