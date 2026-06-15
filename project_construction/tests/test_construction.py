@@ -124,3 +124,13 @@ def test_router_classifies_conflict():
         "Does OSHA 1926.502 conflict with IBC Section 1015 on guardrail height?"
     )
     assert mode == "conflict"
+
+
+def test_construction_health():
+    from fastapi.testclient import TestClient
+    from project_construction.api.main import app
+
+    client = TestClient(app)
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
