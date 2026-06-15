@@ -175,3 +175,21 @@ def test_eval_runner_calculator_epsilon(tmp_path):
     # 0.01 off → fails (real error, not float noise)
     report2 = runner.run(lambda _: {"answer": "1234.01"})
     assert report2.exact_match_pct == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Task 8 — api_base
+# ---------------------------------------------------------------------------
+
+def test_api_base_health():
+    from fastapi.testclient import TestClient
+    from shared.api_base import create_app
+
+    app = create_app("Test App")
+    client = TestClient(app)
+    response = client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert "model" in data
+    assert "chroma_dir" in data
