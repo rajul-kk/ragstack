@@ -71,3 +71,28 @@ def test_hybrid_retrieval_ranking(tmp_path):
     assert len(results) > 0
     # Chunk with exact BM25 match on query terms must rank first
     assert "guardrail" in results[0].chunk.text.lower()
+
+
+# ---------------------------------------------------------------------------
+# Task 5 — llm_client (LLM call guarded by SKIP_LLM_TESTS)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.skipif(
+    os.getenv("SKIP_LLM_TESTS", "0") == "1",
+    reason="LLM tests skipped via SKIP_LLM_TESTS=1",
+)
+def test_llm_client_structured_output():
+    from pydantic import BaseModel
+    from shared.llm_client import LLMClient
+
+    class Greeting(BaseModel):
+        message: str
+
+    client = LLMClient()
+    result = client.complete(
+        system="You are a helpful assistant. Reply only in the JSON format requested.",
+        user="Say hello in one word.",
+        response_model=Greeting,
+    )
+    assert isinstance(result, Greeting)
+    assert len(result.message) > 0
