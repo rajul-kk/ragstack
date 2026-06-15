@@ -1,2 +1,62 @@
 import os
 import pytest
+
+
+def test_regulatory_parser_osha_pattern():
+    from project_construction.ingestion.regulatory_parser import RegulatoryParser
+
+    parser = RegulatoryParser(doc_type="OSHA")
+
+    cases = [
+        ("1926.502(b)(1) Guardrail systems.",   "1926.502(b)(1)"),
+        ("1910.147(c)(4)(i) Control procedures", "1910.147(c)(4)(i)"),
+        ("3.4.2 Load bearing capacity",          "3.4.2"),
+        ("Article IV Fire Safety",               "ARTICLE_IV"),
+        ("Section 1612 Flood Loads",             "SECTION_1612"),
+        ("Random paragraph text here",           None),
+    ]
+
+    for line, expected in cases:
+        result = parser._detect_section(line)
+        assert result == expected, f"Line {line!r}: expected {expected!r}, got {result!r}"
+
+
+def test_regulatory_parser_ingest_adds_doc_type(tmp_path):
+    from fpdf import FPDF
+    from project_construction.ingestion.regulatory_parser import RegulatoryParser
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=12)
+    pdf.cell(0, 10, "1926.502(b)(1) Guardrail systems shall meet the following requirements.")
+    pdf.ln(10)
+    pdf.multi_cell(0, 8, "Top edge height of top rails, or equivalent guardrail system members, shall be 42 inches.")
+    path = str(tmp_path / "osha.pdf")
+    pdf.output(path)
+
+    parser = RegulatoryParser(doc_type="OSHA")
+    chunks = parser.ingest(path, metadata={"doc_type": "OSHA"})
+
+    assert len(chunks) > 0
+    for chunk in chunks:
+        assert chunk.metadata.get("doc_type") == "OSHA"
+
+
+def test_document_registry_prevents_duplicate_ingest(tmp_path):
+    from project_construction.ingestion.document_registry import DocumentRegistry
+
+    reg_path = str(tmp_path / "registry.json")
+    registry = DocumentRegistry(reg_path)
+
+    doc_id = registry.register("OSHA", "/path/to/osha.pdf", chunk_count=150)
+    assert doc_id is not None
+
+    # Same path → already registered
+    assert registry.is_registered("/path/to/osha.pdf") is True
+
+    # Different path → not registered
+    assert registry.is_registered("/path/to/nfpa.pdf") is False
+
+    # Registry persists across instances
+    registry2 = DocumentRegistry(reg_path)
+    assert registry2.is_registered("/path/to/osha.pdf") is True
