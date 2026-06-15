@@ -125,3 +125,53 @@ def test_source_tracer_flags_untraceable():
     result2 = tracer.verify("Net income was $567M", ["ghost_id"])
     assert result2.all_traceable is False
     assert "ghost_id" in result2.unverified
+
+
+# ---------------------------------------------------------------------------
+# Task 7 — eval_runner
+# ---------------------------------------------------------------------------
+
+def test_eval_runner_exact_match(tmp_path):
+    import json
+    from shared.eval_runner import EvalRunner
+
+    dataset = [
+        {"id": "q1", "question": "What was revenue?",
+         "expected_answer": "1234.0", "expected_citations": []},
+        {"id": "q2", "question": "What was total assets?",
+         "expected_answer": "45678.0", "expected_citations": []},
+    ]
+    path = tmp_path / "eval.json"
+    path.write_text(json.dumps(dataset))
+
+    runner = EvalRunner(str(path))
+
+    # Agent echoes expected answer → 100% pass
+    report = runner.run(lambda item: {"answer": item["expected_answer"]})
+    assert report.exact_match_pct == 100.0
+
+    # Agent always wrong → 0% pass
+    report2 = runner.run(lambda _: {"answer": "9999.0"})
+    assert report2.exact_match_pct == 0.0
+
+
+def test_eval_runner_calculator_epsilon(tmp_path):
+    import json
+    from shared.eval_runner import EvalRunner
+
+    dataset = [
+        {"id": "q1", "question": "Calculate total?",
+         "expected_answer": "1234.0", "expected_citations": []},
+    ]
+    path = tmp_path / "eval_calc.json"
+    path.write_text(json.dumps(dataset))
+
+    runner = EvalRunner(str(path))
+
+    # Float machine-epsilon difference passes (calculator output)
+    report = runner.run(lambda _: {"answer": "1234.0000001"})
+    assert report.exact_match_pct == 100.0
+
+    # 0.01 off → fails (real error, not float noise)
+    report2 = runner.run(lambda _: {"answer": "1234.01"})
+    assert report2.exact_match_pct == 0.0
