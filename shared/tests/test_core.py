@@ -96,3 +96,32 @@ def test_llm_client_structured_output():
     )
     assert isinstance(result, Greeting)
     assert len(result.message) > 0
+
+
+# ---------------------------------------------------------------------------
+# Task 6 — source_tracer
+# ---------------------------------------------------------------------------
+
+def test_source_tracer_flags_untraceable():
+    from shared.ingestion import Chunk
+    from shared.source_tracer import SourceTracer
+
+    tracer = SourceTracer()
+    chunk = Chunk(
+        text="Revenue was $1,234M",
+        page=42,
+        section_id="ITEM_7",
+        source_doc="apple_10k.pdf",
+    )
+
+    cid = tracer.record("Revenue was $1,234M", [chunk])
+
+    # Known citation → traceable
+    result = tracer.verify("Revenue was $1,234M", [cid])
+    assert result.all_traceable is True
+    assert cid in result.verified
+
+    # Unknown citation_id → not traceable
+    result2 = tracer.verify("Net income was $567M", ["ghost_id"])
+    assert result2.all_traceable is False
+    assert "ghost_id" in result2.unverified
