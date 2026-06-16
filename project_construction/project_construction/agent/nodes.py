@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import structlog
 from pydantic import BaseModel
 
 from shared.ingestion import Chunk
@@ -9,6 +10,7 @@ from shared.vectorstore import VectorStore
 from .prompts import FORMAT_SYSTEM, QA_SYSTEM, QA_USER, ROUTER_SYSTEM
 from .tools import GapItem, analyse_gaps, detect_conflict
 
+logger = structlog.get_logger()
 _llm = LLMClient()
 
 
@@ -33,15 +35,24 @@ def classify_question(question: str) -> tuple[str, list[str], str | None]:
 
 
 def router_node(state: dict) -> dict:
-    mode, section_ids, project_desc = classify_question(state["question"])
-    effective_mode = state.get("mode", "auto")
-    if effective_mode != "auto":
-        mode = effective_mode  # honour explicit override
-    return {
-        "classified_mode": mode,
-        "extracted_section_ids": section_ids,
-        "project_description": project_desc or state.get("project_description"),
-    }
+    try:
+        mode, section_ids, project_desc = classify_question(state["question"])
+        effective_mode = state.get("mode", "auto")
+        if effective_mode != "auto":
+            mode = effective_mode
+        return {
+            "classified_mode": mode,
+            "extracted_section_ids": section_ids,
+            "project_description": project_desc or state.get("project_description"),
+        }
+    except Exception as exc:
+        logger.error("router_node_failed", error=str(exc))
+        fallback_mode = state.get("mode", "qa") if state.get("mode") != "auto" else "qa"
+        return {
+            "classified_mode": fallback_mode,
+            "extracted_section_ids": [],
+            "project_description": state.get("project_description"),
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -49,31 +60,41 @@ def router_node(state: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def qa_node(state: dict) -> dict:
-    store: VectorStore = state["_store"]
-    results = store.query(state["question"], top_k=10)
-    chunks = [r.chunk for r in results]
+    try:
+        store: VectorStore = state["_store"]
+        results = store.query(state["question"], top_k=10)
+        chunks = [r.chunk for r in results]
 
-    chunks_text = "\n\n".join(
-        f"[{c.metadata.get('doc_type', 'DOC')}:{c.section_id}:p.{c.page}] {c.text}"
-        for c in chunks
-    )
+        chunks_text = "\n\n".join(
+            f"[{c.metadata.get('doc_type', 'DOC')}:{c.section_id}:p.{c.page}] {c.text}"
+            for c in chunks
+        )
 
-    class _Answer(BaseModel):
-        answer: str
-        citations: list[str]
+        class _Answer(BaseModel):
+            answer: str
+            citations: list[str]
 
-    result = _llm.complete(
-        system=QA_SYSTEM,
-        user=QA_USER.format(question=state["question"], chunks=chunks_text),
-        response_model=_Answer,
-    )
-    return {
-        "answer": result.answer,
-        "citations": result.citations,
-        "conflicts": [],
-        "gap_checklist": [],
-        "confidence": 0.9,
-    }
+        result = _llm.complete(
+            system=QA_SYSTEM,
+            user=QA_USER.format(question=state["question"], chunks=chunks_text),
+            response_model=_Answer,
+        )
+        return {
+            "answer": result.answer,
+            "citations": result.citations,
+            "conflicts": [],
+            "gap_checklist": [],
+            "confidence": 0.9,
+        }
+    except Exception as exc:
+        logger.error("qa_node_failed", error=str(exc))
+        return {
+            "answer": "Error: QA step failed.",
+            "citations": [],
+            "conflicts": [],
+            "gap_checklist": [],
+            "confidence": 0.0,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -81,43 +102,52 @@ def qa_node(state: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def conflict_node(state: dict) -> dict:
-    store: VectorStore = state["_store"]
-    section_ids: list[str] = state.get("extracted_section_ids", [])
+    try:
+        store: VectorStore = state["_store"]
+        section_ids: list[str] = state.get("extracted_section_ids", [])
 
-    # Retrieve chunks for each mentioned section
-    all_chunks: list[Chunk] = []
-    for sid in section_ids[:2]:  # compare first two sections mentioned
-        results = store.query(sid, top_k=3, filters=None)
-        all_chunks.extend(r.chunk for r in results)
+        all_chunks: list[Chunk] = []
+        for sid in section_ids[:2]:
+            results = store.query(sid, top_k=3, filters=None)
+            all_chunks.extend(r.chunk for r in results)
 
-    if len(all_chunks) < 2:
+        if len(all_chunks) < 2:
+            return {
+                "answer": "Could not retrieve both sections for conflict analysis.",
+                "citations": [],
+                "conflicts": [],
+                "gap_checklist": [],
+                "confidence": 0.0,
+            }
+
+        conflict_result = detect_conflict(all_chunks[0], all_chunks[1])
+        citations = [
+            f"[{all_chunks[0].metadata.get('doc_type', 'DOC')}:{all_chunks[0].section_id}]",
+            f"[{all_chunks[1].metadata.get('doc_type', 'DOC')}:{all_chunks[1].section_id}]",
+        ]
+
+        answer = (
+            conflict_result["description"]
+            if conflict_result["conflict_found"]
+            else "No conflict found between the specified sections."
+        )
+
         return {
-            "answer": "Could not retrieve both sections for conflict analysis.",
+            "answer": answer,
+            "citations": citations,
+            "conflicts": [conflict_result],
+            "gap_checklist": [],
+            "confidence": conflict_result["confidence"],
+        }
+    except Exception as exc:
+        logger.error("conflict_node_failed", error=str(exc))
+        return {
+            "answer": "Error: conflict analysis failed.",
             "citations": [],
             "conflicts": [],
             "gap_checklist": [],
             "confidence": 0.0,
         }
-
-    conflict_result = detect_conflict(all_chunks[0], all_chunks[1])
-    citations = [
-        f"[{all_chunks[0].metadata.get('doc_type', 'DOC')}:{all_chunks[0].section_id}]",
-        f"[{all_chunks[1].metadata.get('doc_type', 'DOC')}:{all_chunks[1].section_id}]",
-    ]
-
-    answer = (
-        conflict_result["description"]
-        if conflict_result["conflict_found"]
-        else "No conflict found between the specified sections."
-    )
-
-    return {
-        "answer": answer,
-        "citations": citations,
-        "conflicts": [conflict_result],
-        "gap_checklist": [],
-        "confidence": conflict_result["confidence"],
-    }
 
 
 # ---------------------------------------------------------------------------
@@ -125,35 +155,44 @@ def conflict_node(state: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def gap_node(state: dict) -> dict:
-    store: VectorStore = state["_store"]
-    project_desc: str = state.get("project_description") or state["question"]
+    try:
+        store: VectorStore = state["_store"]
+        project_desc: str = state.get("project_description") or state["question"]
 
-    results = store.query(project_desc, top_k=15)
-    chunks = [r.chunk for r in results]
+        results = store.query(project_desc, top_k=15)
+        chunks = [r.chunk for r in results]
 
-    gap_items: list[GapItem] = analyse_gaps(project_desc, chunks)
+        gap_items: list[GapItem] = analyse_gaps(project_desc, chunks)
 
-    citations = list({item.source for item in gap_items})
-    gap_checklist = [
-        {
-            "requirement": item.requirement,
-            "source": item.source,
-            "addressed": item.addressed,
-            "gap_description": item.gap_description,
-            "severity": item.severity,
+        citations = list({item.source for item in gap_items})
+        gap_checklist = [
+            {
+                "requirement": item.requirement,
+                "source": item.source,
+                "addressed": item.addressed,
+                "gap_description": item.gap_description,
+                "severity": item.severity,
+            }
+            for item in gap_items
+        ]
+
+        return {
+            "answer": f"Gap analysis complete. Found {sum(1 for g in gap_items if not g.addressed)} unaddressed requirements.",
+            "citations": citations,
+            "conflicts": [],
+            "gap_checklist": gap_checklist,
+            "confidence": 0.85,
         }
-        for item in gap_items
-    ]
-
-    return {
-        "answer": f"Gap analysis complete. Found {sum(1 for g in gap_items if not g.addressed)} unaddressed requirements.",
-        "citations": citations,
-        "conflicts": [],
-        "gap_checklist": gap_checklist,
-        "confidence": 0.85,
-    }
+    except Exception as exc:
+        logger.error("gap_node_failed", error=str(exc))
+        return {
+            "answer": "Error: gap analysis failed.",
+            "citations": [],
+            "conflicts": [],
+            "gap_checklist": [],
+            "confidence": 0.0,
+        }
 
 
 def format_node(state: dict) -> dict:
-    # Passthrough — output is already structured by branch nodes
     return {}

@@ -134,3 +134,77 @@ def test_construction_health():
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ok"
+
+
+def test_document_registry_thread_safe(tmp_path):
+    """Concurrent register calls should not corrupt the records list."""
+    import threading
+    from project_construction.ingestion.document_registry import DocumentRegistry
+
+    reg_path = str(tmp_path / "registry.json")
+    registry = DocumentRegistry(reg_path)
+    errors = []
+
+    def worker(i):
+        try:
+            for j in range(20):
+                registry.register("OSHA", f"/path/doc_{i}_{j}.pdf", chunk_count=10)
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, f"Thread errors: {errors}"
+    assert len(registry.all_docs()) == 100  # 5 threads × 20 registrations
+
+
+def test_construction_query_endpoint_mocked():
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from project_construction.api.main import app
+
+    mock_result = {
+        "classified_mode": "qa",
+        "answer": "Guardrail height shall be 42 inches [OSHA:1926.502(b)(1)].",
+        "citations": ["[OSHA:1926.502(b)(1)]"],
+        "conflicts": [],
+        "gap_checklist": [],
+        "confidence": 0.9,
+    }
+
+    with patch("project_construction.api.routes.graph") as mock_graph:
+        mock_graph.invoke.return_value = mock_result
+        client = TestClient(app)
+        resp = client.post("/construction/query", json={
+            "question": "What is the minimum guardrail height?",
+            "mode": "auto",
+        })
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["mode"] == "qa"
+    assert "42 inches" in data["answer"]
+    assert "latency_ms" in data
+
+
+def test_router_node_falls_back_on_error():
+    """router_node returns 'qa' fallback when LLM call fails."""
+    from unittest.mock import patch
+    from project_construction.agent.nodes import router_node
+
+    state = {
+        "question": "What is guardrail height?",
+        "mode": "auto",
+        "project_description": None,
+    }
+
+    with patch("project_construction.agent.nodes._llm") as mock_llm:
+        mock_llm.complete.side_effect = RuntimeError("LLM unavailable")
+        result = router_node(state)
+
+    assert result["classified_mode"] == "qa"
+    assert result["extracted_section_ids"] == []
