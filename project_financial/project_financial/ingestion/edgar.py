@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from sec_edgar_downloader import Downloader
@@ -28,7 +27,7 @@ def download_10k(
         return existing
 
     dl = Downloader(company_name="RAGAgent", email_address=email,
-                    save_path=str(cache_dir))
+                    download_folder=str(cache_dir))
     dl.get("10-K", ticker, after=f"{year}-01-01", before=f"{year}-12-31",
            download_details=True)
 
