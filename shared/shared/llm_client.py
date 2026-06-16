@@ -12,11 +12,13 @@ logger = structlog.get_logger()
 
 T = TypeVar("T", bound=BaseModel)
 
+_LLM_TIMEOUT = 60.0  # seconds per request
+
 
 class LLMClient:
     def __init__(self, model: str = "claude-sonnet-4-6") -> None:
         self.model = model
-        self._raw = anthropic.Anthropic()
+        self._raw = anthropic.Anthropic(timeout=_LLM_TIMEOUT)
         self._client = instructor.from_anthropic(self._raw)
 
     def complete(self, system: str, user: str, response_model: type[T]) -> T:

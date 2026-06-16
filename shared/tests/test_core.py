@@ -1,4 +1,5 @@
 import os
+import anthropic
 import pytest
 
 
@@ -181,9 +182,16 @@ def test_eval_runner_calculator_epsilon(tmp_path):
 # Task 8 — api_base
 # ---------------------------------------------------------------------------
 
-def test_api_base_health():
+def test_api_base_health(tmp_path):
     from fastapi.testclient import TestClient
     from shared.api_base import create_app
+    import shared.config as cfg_mod
+    import importlib
+
+    # Point chroma at a writable tmp dir so heartbeat succeeds
+    import os
+    os.environ["CHROMA_PERSIST_DIR"] = str(tmp_path / "chroma")
+    importlib.reload(cfg_mod)
 
     app = create_app("Test App")
     client = TestClient(app)
@@ -191,5 +199,72 @@ def test_api_base_health():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
+    assert data["chroma_status"] == "ok"
     assert "model" in data
     assert "chroma_dir" in data
+    assert "X-Request-ID" in response.headers
+
+
+def test_llm_client_retries_on_rate_limit(monkeypatch):
+    """LLMClient retries up to 3 times on RateLimitError."""
+    from unittest.mock import MagicMock, patch
+    from pydantic import BaseModel
+    from shared.llm_client import LLMClient
+
+    class _Out(BaseModel):
+        value: str
+
+    call_count = 0
+
+    def fake_create_with_completion(**kwargs):
+        nonlocal call_count
+        call_count += 1
+        if call_count < 3:
+            raise anthropic.RateLimitError(
+                "rate limited",
+                response=MagicMock(status_code=429, headers={}),
+                body={},
+            )
+        mock_result = _Out(value="ok")
+        mock_completion = MagicMock()
+        mock_completion.usage.input_tokens = 10
+        mock_completion.usage.output_tokens = 5
+        return mock_result, mock_completion
+
+    client = LLMClient()
+    with patch.object(client._client.messages, "create_with_completion", side_effect=fake_create_with_completion):
+        with patch("time.sleep"):  # don't actually sleep
+            result = client.complete(system="s", user="u", response_model=_Out)
+
+    assert result.value == "ok"
+    assert call_count == 3
+
+
+def test_source_tracer_thread_safe():
+    """Concurrent record calls should not corrupt the citations dict."""
+    import threading
+    from shared.ingestion import Chunk
+    from shared.source_tracer import SourceTracer
+
+    tracer = SourceTracer()
+    chunk = Chunk(text="x", page=1, section_id="S", source_doc="d.pdf")
+    ids = []
+    errors = []
+
+    def worker():
+        try:
+            for _ in range(50):
+                cid = tracer.record("claim", [chunk])
+                ids.append(cid)
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(10)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors, f"Thread errors: {errors}"
+    assert len(ids) == 500
+    assert len(set(ids)) == 500  # all unique
