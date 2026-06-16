@@ -80,3 +80,71 @@ def test_health_endpoint():
     resp = client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "ok"
+
+
+def test_extract_numbers_skips_years_and_short():
+    from project_financial.agent.nodes import _extract_numbers_from_text
+
+    text = "In fiscal 2023, revenue was $12,456 million (up 8% from 2022). See Note 3 on page 42."
+    numbers = _extract_numbers_from_text(text)
+
+    # Years should be excluded
+    assert "2023" not in numbers
+    assert "2022" not in numbers
+    # Short standalone numbers (page refs, footnote indices) excluded
+    assert "42" not in numbers
+    assert "8" not in numbers
+    # Real financial figures included
+    assert "12456" in numbers or "12,456" in numbers
+
+
+def test_ticker_validation_rejects_bad_input():
+    from project_financial.ingestion.edgar import download_10k
+    import pytest
+
+    with pytest.raises(ValueError, match="Invalid ticker"):
+        download_10k("../etc", 2023)
+
+    with pytest.raises(ValueError, match="Invalid ticker"):
+        download_10k("TOOLONG", 2023)
+
+    with pytest.raises(ValueError, match="Invalid ticker"):
+        download_10k("123", 2023)
+
+
+def test_financial_query_endpoint_mocked():
+    from unittest.mock import patch, MagicMock
+    from fastapi.testclient import TestClient
+    from project_financial.api.main import app
+
+    mock_result = {
+        "final_answer": "Revenue was $12,456M.",
+        "reasoning_steps": ["Step 1"],
+        "citations": ["[ITEM_7:p.42]"],
+        "numbers_verified": ["abc123"],
+        "unverified_numbers": [],
+    }
+
+    with patch("project_financial.api.routes.graph") as mock_graph:
+        mock_graph.invoke.return_value = mock_result
+        client = TestClient(app)
+        resp = client.post("/financial/query", json={
+            "ticker": "AAPL",
+            "year": 2023,
+            "question": "What was revenue?",
+        })
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["answer"] == "Revenue was $12,456M."
+    assert data["citations"] == ["[ITEM_7:p.42]"]
+    assert "latency_ms" in data
+
+
+def test_ingest_rejects_invalid_ticker():
+    from fastapi.testclient import TestClient
+    from project_financial.api.main import app
+
+    client = TestClient(app)
+    resp = client.post("/financial/ingest", json={"ticker": "../evil", "year": 2023})
+    assert resp.status_code == 422

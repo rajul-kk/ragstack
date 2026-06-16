@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import time
-from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from shared.config import settings
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
-from shared.config import settings
 
 from ..agent.graph import graph
 from ..ingestion.edgar import download_10k
@@ -80,13 +80,18 @@ def query(req: QueryRequest):
 
 
 @router.post("/ingest", response_model=IngestResponse)
-def ingest(req: IngestRequest):
-    pdf_paths = download_10k(req.ticker, req.year)
+async def ingest(req: IngestRequest):
+    try:
+        pdf_paths = await asyncio.to_thread(download_10k, req.ticker, req.year)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
     total_chunks = 0
     for pdf_path in pdf_paths:
-        chunks = _parser.ingest(
+        chunks = await asyncio.to_thread(
+            _parser.ingest,
             str(pdf_path),
-            metadata={"ticker": req.ticker, "year": str(req.year)},
+            {"ticker": req.ticker, "year": str(req.year)},
         )
         _store.add_chunks(chunks)
         total_chunks += len(chunks)
