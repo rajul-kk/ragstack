@@ -1,2 +1,9 @@
 [tool.uv.workspace]
 members = ["shared", "project_financial", "project_construction"]
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.8.7",
+    "httpx>=0.28.1",
+    "pytest>=9.1.0",
+]

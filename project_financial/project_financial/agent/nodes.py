@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import re
 
-import google.generativeai as genai
 import structlog
+from google import genai
+from google.genai import types
 from pydantic import BaseModel
 
 from shared.config import settings
@@ -70,21 +71,24 @@ def _run_reason_with_tools(
     retry_note: str = "",
 ) -> str:
     """Call Gemini with calculator tool via automatic function calling."""
-    genai.configure(api_key=settings.gemini_api_key)
-    model = genai.GenerativeModel(
-        model_name="gemini-2.0-flash",
-        system_instruction=REASON_SYSTEM,
-        tools=[_calculator_tool],
-    )
-    chat = model.start_chat(enable_automatic_function_calling=True)
-
+    client = genai.Client(api_key=settings.gemini_api_key)
     user_content = REASON_USER.format(
         question=question,
         chunks=_chunks_to_str(chunks),
         retry_note=retry_note,
     )
-
-    response = chat.send_message(user_content)
+    response = client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=user_content,
+        config=types.GenerateContentConfig(
+            system_instruction=REASON_SYSTEM,
+            tools=[_calculator_tool],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                disable=False,
+                maximum_remote_calls=10,
+            ),
+        ),
+    )
     return response.text
 
 

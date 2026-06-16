@@ -203,7 +203,7 @@ def test_api_base_health(tmp_path):
     assert "X-Request-ID" in response.headers
 
 
-def test_llm_client_retries_on_rate_limit(monkeypatch):
+def test_llm_client_retries_on_rate_limit():
     """LLMClient retries up to 3 times on quota/rate errors."""
     from unittest.mock import MagicMock, patch
     from pydantic import BaseModel
@@ -214,19 +214,21 @@ def test_llm_client_retries_on_rate_limit(monkeypatch):
 
     call_count = 0
 
-    def fake_create(**kwargs):
+    def fake_generate(*args, **kwargs):
         nonlocal call_count
         call_count += 1
         if call_count < 3:
             raise Exception("resource exhausted: quota exceeded")
-        return _Out(value="ok")
+        mock_resp = MagicMock()
+        mock_resp.text = '{"value": "ok"}'
+        return mock_resp
 
-    client = LLMClient()
-    with patch("instructor.from_gemini") as mock_from_gemini:
-        mock_instructor = MagicMock()
-        mock_instructor.chat.completions.create.side_effect = fake_create
-        mock_from_gemini.return_value = mock_instructor
+    with patch("shared.llm_client.genai.Client") as mock_client_cls:
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = fake_generate
+        mock_client_cls.return_value = mock_client
         with patch("time.sleep"):
+            client = LLMClient()
             result = client.complete(system="s", user="u", response_model=_Out)
 
     assert result.value == "ok"
