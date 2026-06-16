@@ -5,7 +5,7 @@ _ENV_FILE = Path(__file__).parent.parent.parent / ".env"
 
 
 class Config(BaseSettings):
-    anthropic_api_key: str = ""
+    gemini_api_key: str = ""
     chroma_persist_dir: str = "./data/chroma"
     chunk_size: int = 800
     chunk_overlap: int = 150

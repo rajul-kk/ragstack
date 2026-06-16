@@ -1,5 +1,4 @@
 import os
-import anthropic
 import pytest
 
 
@@ -8,12 +7,11 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def test_config_defaults(monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.delenv("CHROMA_PERSIST_DIR", raising=False)
     monkeypatch.delenv("CHUNK_SIZE", raising=False)
     monkeypatch.delenv("CHUNK_OVERLAP", raising=False)
 
-    # Re-import to pick up monkeypatched env
     import importlib
     import shared.config as cfg_mod
     importlib.reload(cfg_mod)
@@ -21,7 +19,7 @@ def test_config_defaults(monkeypatch):
     assert cfg_mod.settings.chroma_persist_dir == "./data/chroma"
     assert cfg_mod.settings.chunk_size == 800
     assert cfg_mod.settings.chunk_overlap == 150
-    assert cfg_mod.settings.anthropic_api_key == "test-key"
+    assert cfg_mod.settings.gemini_api_key == "test-key"
 
 
 # ---------------------------------------------------------------------------
@@ -206,7 +204,7 @@ def test_api_base_health(tmp_path):
 
 
 def test_llm_client_retries_on_rate_limit(monkeypatch):
-    """LLMClient retries up to 3 times on RateLimitError."""
+    """LLMClient retries up to 3 times on quota/rate errors."""
     from unittest.mock import MagicMock, patch
     from pydantic import BaseModel
     from shared.llm_client import LLMClient
@@ -216,24 +214,19 @@ def test_llm_client_retries_on_rate_limit(monkeypatch):
 
     call_count = 0
 
-    def fake_create_with_completion(**kwargs):
+    def fake_create(**kwargs):
         nonlocal call_count
         call_count += 1
         if call_count < 3:
-            raise anthropic.RateLimitError(
-                "rate limited",
-                response=MagicMock(status_code=429, headers={}),
-                body={},
-            )
-        mock_result = _Out(value="ok")
-        mock_completion = MagicMock()
-        mock_completion.usage.input_tokens = 10
-        mock_completion.usage.output_tokens = 5
-        return mock_result, mock_completion
+            raise Exception("resource exhausted: quota exceeded")
+        return _Out(value="ok")
 
     client = LLMClient()
-    with patch.object(client._client.messages, "create_with_completion", side_effect=fake_create_with_completion):
-        with patch("time.sleep"):  # don't actually sleep
+    with patch("instructor.from_gemini") as mock_from_gemini:
+        mock_instructor = MagicMock()
+        mock_instructor.chat.completions.create.side_effect = fake_create
+        mock_from_gemini.return_value = mock_instructor
+        with patch("time.sleep"):
             result = client.complete(system="s", user="u", response_model=_Out)
 
     assert result.value == "ok"

@@ -2,22 +2,21 @@ from __future__ import annotations
 
 import re
 
-import anthropic
+import google.generativeai as genai
 import structlog
 from pydantic import BaseModel
 
+from shared.config import settings
 from shared.ingestion import Chunk
 from shared.llm_client import LLMClient
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
 
 from .prompts import FORMAT_SYSTEM, REASON_SYSTEM, REASON_USER, RETRY_NOTE_TEMPLATE
-from .tools import CALCULATOR_TOOL_SCHEMA, run_calculator
+from .tools import run_calculator
 
 logger = structlog.get_logger()
 
-# 120s timeout for the tool-use loop (longer than LLMClient default — multi-turn)
-_raw_client = anthropic.Anthropic(timeout=120.0)
 _llm = LLMClient()
 
 _NUMBER_RE = re.compile(r"\$?([\d,]+\.?\d*)")
@@ -34,7 +33,7 @@ def _extract_numbers_from_text(text: str) -> list[str]:
     matches = _NUMBER_RE.findall(text)
     result = []
     for m in matches:
-        bare = m.replace(",", "").split(".")[0]  # integer part only for length/year check
+        bare = m.replace(",", "").split(".")[0]
         if _YEAR_RE.match(bare) or len(bare) <= 2:
             continue
         result.append(m)
@@ -57,55 +56,36 @@ def _chunks_to_str(chunks: list[Chunk]) -> str:
     return "\n\n".join(parts)
 
 
+def _calculator_tool(expression: str) -> str:
+    """Evaluate an arithmetic expression. MUST be used for every numerical calculation."""
+    try:
+        return str(run_calculator(expression))
+    except ValueError as exc:
+        return f"Error: {exc}"
+
+
 def _run_reason_with_tools(
     question: str,
     chunks: list[Chunk],
     retry_note: str = "",
 ) -> str:
-    """Call Anthropic with calculator tool; loop until model stops calling tools."""
-    messages = [
-        {
-            "role": "user",
-            "content": REASON_USER.format(
-                question=question,
-                chunks=_chunks_to_str(chunks),
-                retry_note=retry_note,
-            ),
-        }
-    ]
+    """Call Gemini with calculator tool via automatic function calling."""
+    genai.configure(api_key=settings.gemini_api_key)
+    model = genai.GenerativeModel(
+        model_name="gemini-2.0-flash",
+        system_instruction=REASON_SYSTEM,
+        tools=[_calculator_tool],
+    )
+    chat = model.start_chat(enable_automatic_function_calling=True)
 
-    for _ in range(10):  # max tool-call iterations
-        response = _raw_client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=4096,
-            system=REASON_SYSTEM,
-            tools=[CALCULATOR_TOOL_SCHEMA],
-            messages=messages,
-        )
+    user_content = REASON_USER.format(
+        question=question,
+        chunks=_chunks_to_str(chunks),
+        retry_note=retry_note,
+    )
 
-        if response.stop_reason == "end_turn":
-            text_blocks = [b.text for b in response.content if hasattr(b, "text")]
-            return "\n".join(text_blocks)
-
-        if response.stop_reason == "tool_use":
-            tool_results = []
-            for block in response.content:
-                if block.type == "tool_use" and block.name == "calculator":
-                    try:
-                        value = run_calculator(block.input["expression"])
-                        result_str = str(value)
-                    except ValueError as e:
-                        result_str = f"Error: {e}"
-                    tool_results.append({
-                        "type": "tool_result",
-                        "tool_use_id": block.id,
-                        "content": result_str,
-                    })
-
-            messages.append({"role": "assistant", "content": response.content})
-            messages.append({"role": "user", "content": tool_results})
-
-    return "Error: max tool iterations reached."
+    response = chat.send_message(user_content)
+    return response.text
 
 
 # ---------------------------------------------------------------------------

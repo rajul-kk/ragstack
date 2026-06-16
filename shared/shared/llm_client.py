@@ -3,46 +3,51 @@ from __future__ import annotations
 import time
 from typing import TypeVar
 
-import anthropic
+import google.generativeai as genai
 import instructor
 import structlog
 from pydantic import BaseModel
+
+from .config import settings
 
 logger = structlog.get_logger()
 
 T = TypeVar("T", bound=BaseModel)
 
-_LLM_TIMEOUT = 60.0  # seconds per request
+_LLM_TIMEOUT = 60.0
+_DEFAULT_MODEL = "gemini-2.0-flash"
 
 
 class LLMClient:
-    def __init__(self, model: str = "claude-sonnet-4-6") -> None:
+    def __init__(self, model: str = _DEFAULT_MODEL) -> None:
         self.model = model
-        self._raw = anthropic.Anthropic(timeout=_LLM_TIMEOUT)
-        self._client = instructor.from_anthropic(self._raw)
+        genai.configure(api_key=settings.gemini_api_key)
 
     def complete(self, system: str, user: str, response_model: type[T]) -> T:
         max_retries = 3
         for attempt in range(max_retries):
             try:
                 t0 = time.monotonic()
-                result, completion = self._client.messages.create_with_completion(
-                    model=self.model,
-                    max_tokens=4096,
-                    system=system,
+                genai_model = genai.GenerativeModel(
+                    model_name=self.model,
+                    system_instruction=system,
+                )
+                client = instructor.from_gemini(
+                    client=genai_model,
+                    mode=instructor.Mode.GEMINI_JSON,
+                )
+                result = client.chat.completions.create(
                     messages=[{"role": "user", "content": user}],
                     response_model=response_model,
                 )
                 latency_ms = round((time.monotonic() - t0) * 1000, 1)
-                logger.info(
-                    "llm_complete",
-                    model=self.model,
-                    latency_ms=latency_ms,
-                    tokens_in=completion.usage.input_tokens,
-                    tokens_out=completion.usage.output_tokens,
-                )
-                return result  # type: ignore[return-value]
-            except anthropic.RateLimitError:
-                if attempt == max_retries - 1:
+                logger.info("llm_complete", model=self.model, latency_ms=latency_ms)
+                return result
+            except Exception as exc:
+                msg = str(exc).lower()
+                if ("quota" in msg or "rate" in msg or "resource exhausted" in msg):
+                    if attempt == max_retries - 1:
+                        raise
+                    time.sleep(2 ** attempt)
+                else:
                     raise
-                time.sleep(2**attempt)

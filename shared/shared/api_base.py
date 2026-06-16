@@ -47,7 +47,7 @@ def create_app(title: str) -> FastAPI:
 
         return {
             "status": "ok" if chroma_status == "ok" else "degraded",
-            "model": "claude-sonnet-4-6",
+            "model": "gemini-2.0-flash",
             "chroma_dir": settings.chroma_persist_dir,
             "chroma_status": chroma_status,
         }
