@@ -9,7 +9,8 @@ from pydantic import BaseModel
 
 from shared.config import settings
 from shared.ingestion import Chunk
-from shared.llm_client import LLMClient
+from shared.llm_client import LLMClient, _DEFAULT_MODEL
+from shared.reranker import Reranker
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
 
@@ -19,6 +20,7 @@ from .tools import run_calculator
 logger = structlog.get_logger()
 
 _llm = LLMClient()
+_reranker = Reranker()
 
 _NUMBER_RE = re.compile(r"\$?([\d,]+\.?\d*)")
 _YEAR_RE = re.compile(r"^(19|20)\d{2}$")
@@ -78,7 +80,7 @@ def _run_reason_with_tools(
         retry_note=retry_note,
     )
     response = client.models.generate_content(
-        model="gemini-2.0-flash",
+        model=_DEFAULT_MODEL,
         contents=user_content,
         config=types.GenerateContentConfig(
             system_instruction=REASON_SYSTEM,
@@ -100,8 +102,9 @@ def retrieve_node(state: dict) -> dict:
     try:
         store: VectorStore = state["_store"]
         filters = {"ticker": state["ticker"], "year": str(state["year"])}
-        results = store.query(state["question"], top_k=10, filters=filters)
-        return {"chunks": [r.chunk for r in results]}
+        results = store.query(state["question"], top_k=20, filters=filters)
+        reranked = _reranker.rerank(state["question"], results, top_k=10)
+        return {"chunks": [r.chunk for r in reranked]}
     except Exception as exc:
         logger.error("retrieve_node_failed", error=str(exc))
         return {"chunks": []}

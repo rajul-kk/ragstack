@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 from shared.ingestion import Chunk
 from shared.llm_client import LLMClient
+from shared.reranker import Reranker
 from shared.vectorstore import VectorStore
 
 from .prompts import FORMAT_SYSTEM, QA_SYSTEM, QA_USER, ROUTER_SYSTEM
@@ -12,6 +13,7 @@ from .tools import GapItem, analyse_gaps, detect_conflict
 
 logger = structlog.get_logger()
 _llm = LLMClient()
+_reranker = Reranker()
 
 
 # ---------------------------------------------------------------------------
@@ -62,7 +64,8 @@ def router_node(state: dict) -> dict:
 def qa_node(state: dict) -> dict:
     try:
         store: VectorStore = state["_store"]
-        results = store.query(state["question"], top_k=10)
+        results = store.query(state["question"], top_k=20)
+        results = _reranker.rerank(state["question"], results, top_k=10)
         chunks = [r.chunk for r in results]
 
         chunks_text = "\n\n".join(
@@ -159,7 +162,8 @@ def gap_node(state: dict) -> dict:
         store: VectorStore = state["_store"]
         project_desc: str = state.get("project_description") or state["question"]
 
-        results = store.query(project_desc, top_k=15)
+        results = store.query(project_desc, top_k=30)
+        results = _reranker.rerank(project_desc, results, top_k=15)
         chunks = [r.chunk for r in results]
 
         gap_items: list[GapItem] = analyse_gaps(project_desc, chunks)
