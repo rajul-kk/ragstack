@@ -6,15 +6,27 @@ from typing import TypeVar
 import structlog
 from google import genai
 from google.genai import types
+from prometheus_client import Counter, Histogram
 from pydantic import BaseModel
 
 from .config import settings
 
 logger = structlog.get_logger()
 
+_LLM_LATENCY = Histogram(
+    "llm_call_duration_seconds",
+    "LLM generate_content latency",
+    ["model"],
+)
+_LLM_ERRORS = Counter(
+    "llm_call_errors_total",
+    "LLM call errors",
+    ["model", "error_type"],
+)
+
 T = TypeVar("T", bound=BaseModel)
 
-_DEFAULT_MODEL = "gemini-2.0-flash"
+_DEFAULT_MODEL = "gemma-4-26b-it"
 
 
 class LLMClient:
@@ -41,14 +53,17 @@ class LLMClient:
                         response_schema=response_model,
                     ),
                 )
-                latency_ms = round((time.monotonic() - t0) * 1000, 1)
-                logger.info("llm_complete", model=self.model, latency_ms=latency_ms)
+                latency_s = time.monotonic() - t0
+                _LLM_LATENCY.labels(model=self.model).observe(latency_s)
+                logger.info("llm_complete", model=self.model, latency_ms=round(latency_s * 1000, 1))
                 return response_model.model_validate_json(response.text)
             except Exception as exc:
                 msg = str(exc).lower()
                 if "quota" in msg or "rate" in msg or "resource exhausted" in msg:
+                    _LLM_ERRORS.labels(model=self.model, error_type="rate_limit").inc()
                     if attempt == max_retries - 1:
                         raise
                     time.sleep(2 ** attempt)
                 else:
+                    _LLM_ERRORS.labels(model=self.model, error_type="error").inc()
                     raise

@@ -2,18 +2,34 @@ from __future__ import annotations
 
 import uuid
 
+import time
+
 import chromadb
 import structlog
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import Counter, Histogram, make_asgi_app
 
 from .config import settings
 
 logger = structlog.get_logger()
 
+_HTTP_LATENCY = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request latency",
+    ["method", "path"],
+)
+_HTTP_REQUESTS = Counter(
+    "http_requests_total",
+    "Total HTTP requests",
+    ["method", "path", "status"],
+)
+
 
 def create_app(title: str) -> FastAPI:
     app = FastAPI(title=title)
+
+    app.mount("/metrics", make_asgi_app())
 
     app.add_middleware(
         CORSMiddleware,
@@ -21,6 +37,16 @@ def create_app(title: str) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def metrics_middleware(request: Request, call_next):
+        t0 = time.monotonic()
+        response = await call_next(request)
+        if request.url.path != "/metrics":
+            path = request.url.path
+            _HTTP_LATENCY.labels(method=request.method, path=path).observe(time.monotonic() - t0)
+            _HTTP_REQUESTS.labels(method=request.method, path=path, status=response.status_code).inc()
+        return response
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):
