@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import Counter, Histogram, make_asgi_app
 
 from .config import settings
+from .llm_client import _DEFAULT_MODEL
 
 logger = structlog.get_logger()
 
@@ -73,7 +74,7 @@ def create_app(title: str) -> FastAPI:
 
         return {
             "status": "ok" if chroma_status == "ok" else "degraded",
-            "model": "gemini-2.0-flash",
+            "model": _DEFAULT_MODEL,
             "chroma_dir": settings.chroma_persist_dir,
             "chroma_status": chroma_status,
         }

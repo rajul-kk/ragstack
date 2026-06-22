@@ -24,11 +24,15 @@ def download_10k(
     if not _TICKER_RE.match(ticker.upper()):
         raise ValueError(f"Invalid ticker {ticker!r}: must be 1-5 uppercase letters")
 
-    ticker_dir = cache_dir / ticker.upper()
-    ticker_dir.mkdir(parents=True, exist_ok=True)
+    # EDGAR downloader saves to: {cache_dir}/sec-edgar-filings/{TICKER}/10-K/...
+    edgar_dir = cache_dir / "sec-edgar-filings" / ticker.upper()
 
-    # Check cache first
-    existing = list(ticker_dir.rglob("*.pdf"))
+    def _find_filings(base: Path) -> list[Path]:
+        if not base.exists():
+            return []
+        return list(base.rglob("*.pdf")) or list(base.rglob("primary-document.html"))
+
+    existing = _find_filings(edgar_dir)
     if existing:
         return existing
 
@@ -37,4 +41,4 @@ def download_10k(
     dl.get("10-K", ticker, after=f"{year}-01-01", before=f"{year}-12-31",
            download_details=True)
 
-    return list(ticker_dir.rglob("*.pdf"))
+    return _find_filings(edgar_dir)

@@ -24,6 +24,8 @@ class Reranker:
         if self._model is None:
             try:
                 from sentence_transformers import CrossEncoder
+                logger.info("reranker_loading", model=self._model_name,
+                            note="first use — may download ~80 MB")
                 self._model = CrossEncoder(self._model_name)
                 self._available = True
                 logger.info("reranker_loaded", model=self._model_name)
