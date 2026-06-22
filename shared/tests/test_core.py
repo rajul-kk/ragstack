@@ -263,3 +263,107 @@ def test_source_tracer_thread_safe():
     assert not errors, f"Thread errors: {errors}"
     assert len(ids) == 500
     assert len(set(ids)) == 500  # all unique
+
+
+# ---------------------------------------------------------------------------
+# Reranker
+# ---------------------------------------------------------------------------
+
+def test_reranker_orders_by_relevance(tmp_path):
+    """Reranker puts the most relevant chunk first without sentence-transformers."""
+    from unittest.mock import MagicMock, patch
+    from shared.ingestion import Chunk
+    from shared.reranker import Reranker
+    from shared.vectorstore import SearchResult
+
+    results = [
+        SearchResult(chunk=Chunk(text="scaffolding weight limits", page=1, section_id="S1", source_doc="d.pdf"), score=0.5, rank=0),
+        SearchResult(chunk=Chunk(text="guardrail height 42 inches fall protection", page=2, section_id="S2", source_doc="d.pdf"), score=0.4, rank=1),
+        SearchResult(chunk=Chunk(text="fire extinguisher placement", page=3, section_id="S3", source_doc="d.pdf"), score=0.3, rank=2),
+    ]
+
+    reranker = Reranker()
+    mock_model = MagicMock()
+    # Assign high score to guardrail chunk (index 1), low to others
+    mock_model.predict.return_value = [0.1, 0.9, 0.2]
+    reranker._model = mock_model
+    reranker._available = True
+
+    reranked = reranker.rerank("guardrail fall protection height", results, top_k=2)
+
+    assert len(reranked) == 2
+    assert "guardrail" in reranked[0].chunk.text
+
+
+def test_reranker_falls_back_without_sentence_transformers():
+    """Reranker returns original top-k order when library unavailable."""
+    from shared.ingestion import Chunk
+    from shared.reranker import Reranker
+    from shared.vectorstore import SearchResult
+
+    results = [
+        SearchResult(chunk=Chunk(text=f"chunk {i}", page=i, section_id=f"S{i}", source_doc="d.pdf"), score=float(i), rank=i)
+        for i in range(5)
+    ]
+
+    reranker = Reranker()
+    reranker._available = False  # simulate missing library
+
+    reranked = reranker.rerank("query", results, top_k=3)
+    assert len(reranked) == 3
+    assert reranked[0].chunk.text == "chunk 0"
+
+
+# ---------------------------------------------------------------------------
+# Prometheus metrics endpoint
+# ---------------------------------------------------------------------------
+
+def test_metrics_endpoint_exposed(tmp_path):
+    import os, importlib
+    os.environ["CHROMA_PERSIST_DIR"] = str(tmp_path / "chroma")
+    import shared.config as cfg_mod
+    importlib.reload(cfg_mod)
+
+    from fastapi.testclient import TestClient
+    from shared.api_base import create_app
+
+    app = create_app("Test App")
+    client = TestClient(app)
+    resp = client.get("/metrics")
+    assert resp.status_code == 200
+    assert "http_requests_total" in resp.text
+
+
+# ---------------------------------------------------------------------------
+# Streaming endpoint
+# ---------------------------------------------------------------------------
+
+def test_financial_query_stream_structure(tmp_path):
+    """Streaming endpoint emits valid NDJSON with expected event types."""
+    import json
+    from unittest.mock import MagicMock, patch
+    from fastapi.testclient import TestClient
+
+    mock_graph = MagicMock()
+    mock_graph.stream.return_value = [
+        {"retrieve": {"chunks": ["c1", "c2"]}},
+        {"reason": {"retry_count": 0, "draft_answer": "draft", "reasoning_steps": []}},
+        {"verify": {"numbers_verified": ["id1"], "unverified_numbers": []}},
+        {"format": {"final_answer": "42B", "citations": ["[ITEM_7]"]}},
+    ]
+
+    with patch("project_financial.api.routes.graph", mock_graph), \
+         patch("project_financial.api.routes._store"), \
+         patch("project_financial.api.routes._tracer"):
+        from project_financial.api.main import app
+        client = TestClient(app)
+        resp = client.post(
+            "/financial/query/stream",
+            json={"ticker": "AAPL", "year": 2023, "question": "Revenue?"},
+        )
+
+    assert resp.status_code == 200
+    lines = [json.loads(l) for l in resp.text.strip().splitlines()]
+    events = [l["event"] for l in lines]
+    assert events == ["retrieved", "reasoning", "verified", "done"]
+    assert lines[-1]["answer"] == "42B"
