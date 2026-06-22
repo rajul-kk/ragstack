@@ -148,3 +148,26 @@ def test_ingest_rejects_invalid_ticker():
     client = TestClient(app)
     resp = client.post("/financial/ingest", json={"ticker": "../evil", "year": 2023})
     assert resp.status_code == 422
+
+
+def test_eval_runner_against_financial_dataset(tmp_path):
+    """EvalRunner scores a mock agent against the AAPL 2023 eval dataset."""
+    import json
+    from pathlib import Path
+    from shared.eval_runner import EvalRunner
+
+    dataset_path = Path(__file__).parent.parent.parent / "data" / "eval" / "financial_aapl_2023.json"
+    assert dataset_path.exists(), f"Eval dataset missing: {dataset_path}"
+
+    runner = EvalRunner(str(dataset_path))
+
+    # Agent that echoes expected answers — should score 100%
+    def perfect_agent(item):
+        return {"answer": item["expected_answer"]}
+
+    report = runner.run(perfect_agent)
+    assert report.exact_match_pct == 100.0
+
+    # Agent that always returns wrong answer
+    report2 = runner.run(lambda _: {"answer": "wrong"})
+    assert report2.exact_match_pct == 0.0

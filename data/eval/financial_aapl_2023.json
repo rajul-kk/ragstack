@@ -1,0 +1,42 @@
+[
+  {
+    "id": "aapl_2023_revenue",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was total net sales (revenue) for fiscal year 2023?",
+    "expected_answer": "383285",
+    "expected_citations": ["INCOME_STMT", "ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_gross_margin",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was the total gross margin for fiscal year 2023?",
+    "expected_answer": "169148",
+    "expected_citations": ["ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_gross_margin_pct",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was the gross margin percentage for fiscal year 2023?",
+    "expected_answer": "44.1",
+    "expected_citations": ["ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_revenue_yoy",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "Did revenue increase or decrease from fiscal year 2022 to 2023?",
+    "expected_answer": "decrease",
+    "expected_citations": ["INCOME_STMT", "ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_risk_supply_chain",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "Does Apple rely on single sources for critical components?",
+    "expected_answer": "yes",
+    "expected_citations": ["ITEM_1A"]
+  }
+]
