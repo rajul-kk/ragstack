@@ -208,3 +208,71 @@ def test_router_node_falls_back_on_error():
 
     assert result["classified_mode"] == "qa"
     assert result["extracted_section_ids"] == []
+
+
+def test_construction_ingest_and_qa_end_to_end(tmp_path):
+    """Full pipeline: ingest synthetic OSHA PDF → query → grounded answer."""
+    from fpdf import FPDF
+    from fastapi.testclient import TestClient
+    from unittest.mock import patch, MagicMock
+    from pydantic import BaseModel
+
+    # Build a minimal OSHA-like PDF
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=11)
+    pdf.cell(0, 8, "1926.502(b)(1) Guardrail systems.")
+    pdf.ln(4)
+    pdf.multi_cell(0, 7, "Top edge height of top rails shall be 42 inches above the walking/working level.")
+    pdf.ln(4)
+    pdf.cell(0, 8, "1926.502(b)(2) Midrail systems.")
+    pdf.ln(4)
+    pdf.multi_cell(0, 7, "Midrails shall be installed at a height midway between the top edge of the guardrail and the walking/working level.")
+    pdf_path = str(tmp_path / "osha_test.pdf")
+    pdf.output(pdf_path)
+
+    # Mock LLM to return a grounded answer without hitting the API
+    class _Answer(BaseModel):
+        answer: str
+        citations: list[str]
+
+    def fake_complete(system, user, response_model):
+        if "citations" in response_model.model_fields:
+            return _Answer(
+                answer="Guardrail top rail height shall be 42 inches [OSHA:1926.502(b)(1)].",
+                citations=["[OSHA:1926.502(b)(1)]"],
+            )
+        return response_model(mode="qa", section_ids=[], project_description=None)
+
+    with patch("project_construction.agent.nodes._llm") as mock_llm, \
+         patch("project_construction.agent.nodes._reranker") as mock_reranker:
+        mock_llm.complete.side_effect = fake_complete
+        mock_reranker.rerank.side_effect = lambda q, r, top_k: r[:top_k]
+
+        from project_construction.api.main import app
+        client = TestClient(app)
+
+        # Ingest
+        ingest_resp = client.post("/construction/ingest", json={
+            "pdf_path": pdf_path,
+            "doc_type": "OSHA",
+        })
+        assert ingest_resp.status_code == 200
+        assert ingest_resp.json()["chunk_count"] > 0
+
+        # Duplicate ingest blocked
+        dup_resp = client.post("/construction/ingest", json={
+            "pdf_path": pdf_path,
+            "doc_type": "OSHA",
+        })
+        assert dup_resp.status_code == 409
+
+        # Query
+        query_resp = client.post("/construction/query", json={
+            "question": "What is the minimum guardrail height?",
+            "mode": "qa",
+        })
+        assert query_resp.status_code == 200
+        data = query_resp.json()
+        assert "42 inches" in data["answer"]
+        assert data["citations"] == ["[OSHA:1926.502(b)(1)]"]
