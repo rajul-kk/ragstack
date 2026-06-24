@@ -318,6 +318,70 @@ def test_reranker_falls_back_without_sentence_transformers():
 # Prometheus metrics endpoint
 # ---------------------------------------------------------------------------
 
+def test_auth_middleware_rejects_missing_key(tmp_path):
+    """When API_KEY is set, requests without X-API-Key header get 401."""
+    from unittest.mock import patch, MagicMock
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+    import shared.api_base as api_base_mod
+
+    mock_settings = MagicMock()
+    mock_settings.api_key = "secret"
+    mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
+
+    with patch.object(api_base_mod, "settings", mock_settings):
+        app = api_base_mod.create_app("Test App")
+        r = APIRouter()
+
+        @r.get("/protected")
+        def _protected():
+            return {"ok": True}
+
+        app.include_router(r)
+        client = TestClient(app, raise_server_exceptions=False)
+
+        # No key → 401
+        resp = client.get("/protected")
+        assert resp.status_code == 401
+
+        # Wrong key → 401
+        resp = client.get("/protected", headers={"X-API-Key": "wrong"})
+        assert resp.status_code == 401
+
+        # Correct key → 200
+        resp = client.get("/protected", headers={"X-API-Key": "secret"})
+        assert resp.status_code == 200
+
+        # /health always passes even without key
+        resp = client.get("/health")
+        assert resp.status_code == 200
+
+
+def test_auth_middleware_skipped_when_no_key(tmp_path):
+    """When API_KEY is empty, all requests pass without auth."""
+    from unittest.mock import patch, MagicMock
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+    import shared.api_base as api_base_mod
+
+    mock_settings = MagicMock()
+    mock_settings.api_key = ""
+    mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
+
+    with patch.object(api_base_mod, "settings", mock_settings):
+        app = api_base_mod.create_app("Test App")
+        r = APIRouter()
+
+        @r.get("/open")
+        def _open():
+            return {"ok": True}
+
+        app.include_router(r)
+        client = TestClient(app)
+        resp = client.get("/open")
+        assert resp.status_code == 200
+
+
 def test_metrics_endpoint_exposed(tmp_path):
     import os, importlib
     os.environ["CHROMA_PERSIST_DIR"] = str(tmp_path / "chroma")

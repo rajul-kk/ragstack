@@ -6,7 +6,7 @@ import time
 
 import chromadb
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import Counter, Histogram, make_asgi_app
 
@@ -38,6 +38,15 @@ def create_app(title: str) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    _UNPROTECTED = {"/health", "/metrics"}
+
+    @app.middleware("http")
+    async def auth_middleware(request: Request, call_next):
+        if settings.api_key and request.url.path not in _UNPROTECTED:
+            if request.headers.get("X-API-Key") != settings.api_key:
+                return Response(content='{"detail":"Unauthorized"}', status_code=401, media_type="application/json")
+        return await call_next(request)
 
     @app.middleware("http")
     async def metrics_middleware(request: Request, call_next):
