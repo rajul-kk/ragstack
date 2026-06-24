@@ -10,7 +10,7 @@ class Config(BaseSettings):
     chunk_size: int = 800
     chunk_overlap: int = 150
 
-    model_config = {"env_file": str(_ENV_FILE), "env_file_encoding": "utf-8"}
+    model_config = {"env_file": str(_ENV_FILE), "env_file_encoding": "utf-8", "extra": "ignore"}
 
 
 settings = Config()

@@ -61,7 +61,12 @@ class VectorStore:
         # Dense retrieval via ChromaDB
         query_args: dict = {"query_texts": [text], "n_results": n_candidates}
         if filters:
-            query_args["where"] = filters
+            # ChromaDB requires $and for multiple conditions
+            if len(filters) == 1:
+                k, v = next(iter(filters.items()))
+                query_args["where"] = {k: {"$eq": v}}
+            else:
+                query_args["where"] = {"$and": [{k: {"$eq": v}} for k, v in filters.items()]}
         dense = self._collection.query(**query_args)
 
         # Sparse retrieval via BM25
