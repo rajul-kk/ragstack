@@ -3,7 +3,6 @@ name = "shared"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "instructor>=1.7.0",
     "chromadb>=0.6.0",
     "rank-bm25>=0.2.2",
     "pdfplumber>=0.11.0",
