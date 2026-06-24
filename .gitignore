@@ -7,4 +7,6 @@ __pycache__/
 data/chroma/
 data/filings/
 data/registry.json
+data/eval/*.jsonl
 .env
+docs/superpowers/
