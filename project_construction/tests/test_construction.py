@@ -210,6 +210,42 @@ def test_router_node_falls_back_on_error():
     assert result["extracted_section_ids"] == []
 
 
+def test_construction_query_stream_structure():
+    """Streaming endpoint emits valid NDJSON with routed + done events."""
+    import json
+    from unittest.mock import MagicMock, patch
+    from fastapi.testclient import TestClient
+
+    mock_graph = MagicMock()
+    mock_graph.stream.return_value = [
+        {"router": {"classified_mode": "qa"}},
+        {"qa": {
+            "classified_mode": "qa",
+            "answer": "42 inches [OSHA:1926.502(b)(1)].",
+            "citations": ["[OSHA:1926.502(b)(1)]"],
+            "conflicts": [],
+            "gap_checklist": [],
+            "confidence": 0.9,
+        }},
+    ]
+
+    with patch("project_construction.api.routes.graph", mock_graph), \
+         patch("project_construction.api.routes._store"):
+        from project_construction.api.main import app
+        client = TestClient(app)
+        resp = client.post(
+            "/construction/query/stream",
+            json={"question": "What is the minimum guardrail height?", "mode": "auto"},
+        )
+
+    assert resp.status_code == 200
+    lines = [json.loads(l) for l in resp.text.strip().splitlines()]
+    events = [l["event"] for l in lines]
+    assert events == ["routed", "done"]
+    assert lines[0]["mode"] == "qa"
+    assert "42 inches" in lines[1]["answer"]
+
+
 def test_construction_ingest_and_qa_end_to_end(tmp_path):
     """Full pipeline: ingest synthetic OSHA PDF → query → grounded answer."""
     from fpdf import FPDF

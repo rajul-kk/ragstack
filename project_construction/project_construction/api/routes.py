@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import asyncio
+import json
+import threading
 import time
 from pathlib import Path
+from queue import Queue
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from shared.config import settings
@@ -74,6 +79,60 @@ def query(req: QueryRequest):
         confidence=result["confidence"],
         latency_ms=latency_ms,
     )
+
+
+@router.post("/query/stream")
+async def query_stream(req: QueryRequest):
+    """NDJSON streaming endpoint — emits one JSON line per graph node."""
+    initial_state = {
+        "question": req.question,
+        "mode": req.mode,
+        "project_description": req.project_description,
+        "_store": _store,
+        "classified_mode": "",
+        "extracted_section_ids": [],
+        "answer": "",
+        "citations": [],
+        "conflicts": [],
+        "gap_checklist": [],
+        "confidence": 0.0,
+        "latency_ms": 0.0,
+    }
+
+    def _produce(q: Queue) -> None:
+        try:
+            for event in graph.stream(initial_state):
+                node, data = next(iter(event.items()))
+                if node == "router":
+                    line = json.dumps({"event": "routed", "mode": data.get("classified_mode", "")})
+                elif node in ("qa", "conflict", "gap"):
+                    line = json.dumps({
+                        "event": "done",
+                        "mode": data.get("classified_mode", node),
+                        "answer": data.get("answer", ""),
+                        "citations": data.get("citations", []),
+                        "conflicts": data.get("conflicts", []),
+                        "gap_checklist": data.get("gap_checklist", []),
+                        "confidence": data.get("confidence", 0.0),
+                    })
+                else:
+                    continue
+                q.put(line + "\n")
+        finally:
+            q.put(None)
+
+    async def _astream():
+        q: Queue = Queue()
+        thread = threading.Thread(target=_produce, args=(q,), daemon=True)
+        thread.start()
+        loop = asyncio.get_event_loop()
+        while True:
+            line = await loop.run_in_executor(None, q.get)
+            if line is None:
+                break
+            yield line
+
+    return StreamingResponse(_astream(), media_type="application/x-ndjson")
 
 
 @router.post("/ingest", response_model=IngestResponse)
