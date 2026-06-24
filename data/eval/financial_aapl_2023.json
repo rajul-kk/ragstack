@@ -38,5 +38,85 @@
     "question": "Does Apple rely on single sources for critical components?",
     "expected_answer": "yes",
     "expected_citations": ["ITEM_1A"]
+  },
+  {
+    "id": "aapl_2023_net_income",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Apple's net income for fiscal year 2023?",
+    "expected_answer": "96995",
+    "expected_citations": ["INCOME_STMT", "ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_iphone_revenue",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was iPhone net sales for fiscal year 2023?",
+    "expected_answer": "205489",
+    "expected_citations": ["ITEM_7", "INCOME_STMT"]
+  },
+  {
+    "id": "aapl_2023_services_revenue",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Services revenue for fiscal year 2023?",
+    "expected_answer": "85200",
+    "expected_citations": ["ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_rd_expense",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Apple's research and development expense for fiscal year 2023?",
+    "expected_answer": "29915",
+    "expected_citations": ["INCOME_STMT", "ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_cash_equivalents",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was the total cash and cash equivalents at the end of fiscal year 2023?",
+    "expected_answer": "29965",
+    "expected_citations": ["ITEM_7", "NOTE_3"]
+  },
+  {
+    "id": "aapl_2023_operating_income",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Apple's operating income for fiscal year 2023?",
+    "expected_answer": "114301",
+    "expected_citations": ["INCOME_STMT", "ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_mac_revenue",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Mac net sales for fiscal year 2023?",
+    "expected_answer": "29357",
+    "expected_citations": ["ITEM_7"]
+  },
+  {
+    "id": "aapl_2023_competition_risk",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "Does Apple face competition risk in the smartphone market?",
+    "expected_answer": "yes",
+    "expected_citations": ["ITEM_1A"]
+  },
+  {
+    "id": "aapl_2023_geography_americas",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was net sales in the Americas segment for fiscal year 2023?",
+    "expected_answer": "162560",
+    "expected_citations": ["ITEM_7", "NOTE_12"]
+  },
+  {
+    "id": "aapl_2023_eps_diluted",
+    "ticker": "AAPL",
+    "year": 2023,
+    "question": "What was Apple's diluted earnings per share for fiscal year 2023?",
+    "expected_answer": "6.13",
+    "expected_citations": ["INCOME_STMT"]
   }
 ]
