@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "latest"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install workspace dependencies
+        run: uv sync --all-packages --all-extras
+
+      - name: Run shared tests
+        env:
+          SKIP_LLM_TESTS: "1"
+        run: uv run python -m pytest shared/tests/ -q --tb=short
+
+      - name: Run financial agent tests
+        env:
+          SKIP_LLM_TESTS: "1"
+        run: uv run python -m pytest project_financial/tests/ -q --tb=short
+
+      - name: Run construction agent tests
+        env:
+          SKIP_LLM_TESTS: "1"
+        run: uv run python -m pytest project_construction/tests/ -q --tb=short
