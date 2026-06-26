@@ -8,7 +8,6 @@ Targets: >=80% citation accuracy, >=4/5 conflict pairs detected, non-empty gap c
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 
 from shared.config import settings

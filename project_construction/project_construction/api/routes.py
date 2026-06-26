@@ -6,11 +6,11 @@ import threading
 import time
 from pathlib import Path
 from queue import Queue
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-
 from shared.config import settings
 from shared.vectorstore import VectorStore
 
@@ -53,7 +53,7 @@ class IngestResponse(BaseModel):
 @router.post("/query", response_model=QueryResponse)
 def query(req: QueryRequest):
     t0 = time.monotonic()
-    initial_state = {
+    initial_state: dict[str, Any] = {
         "question": req.question,
         "mode": req.mode,
         "project_description": req.project_description,
@@ -84,7 +84,7 @@ def query(req: QueryRequest):
 @router.post("/query/stream")
 async def query_stream(req: QueryRequest):
     """NDJSON streaming endpoint — emits one JSON line per graph node."""
-    initial_state = {
+    initial_state: dict[str, Any] = {
         "question": req.question,
         "mode": req.mode,
         "project_description": req.project_description,

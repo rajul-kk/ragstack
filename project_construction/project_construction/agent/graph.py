@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
-
 from shared.vectorstore import VectorStore
 
-from .nodes import conflict_node, format_node, gap_node, qa_node, router_node
+from .nodes import conflict_node, gap_node, qa_node, router_node
 
 
 class ConstructionState(TypedDict):
@@ -32,13 +31,13 @@ def _route(state: ConstructionState) -> str:
     return state["classified_mode"]
 
 
-def build_graph() -> object:
+def build_graph() -> Any:
     g = StateGraph(ConstructionState)
 
-    g.add_node("router",   router_node)
-    g.add_node("qa",       qa_node)
-    g.add_node("conflict", conflict_node)
-    g.add_node("gap",      gap_node)
+    g.add_node("router",   router_node)    # type: ignore[type-var]
+    g.add_node("qa",       qa_node)        # type: ignore[type-var]
+    g.add_node("conflict", conflict_node)  # type: ignore[type-var]
+    g.add_node("gap",      gap_node)       # type: ignore[type-var]
 
     g.set_entry_point("router")
     g.add_conditional_edges(

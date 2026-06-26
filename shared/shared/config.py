@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from pydantic_settings import BaseSettings
 
 _ENV_FILE = Path(__file__).parent.parent.parent / ".env"

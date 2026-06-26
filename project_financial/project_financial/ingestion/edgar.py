@@ -5,7 +5,6 @@ from pathlib import Path
 
 from sec_edgar_downloader import Downloader
 
-
 _DEFAULT_CACHE = Path("./data/filings")
 _TICKER_RE = re.compile(r"^[A-Z]{1,5}$")
 

@@ -99,14 +99,14 @@ class VectorStore:
         result = self._collection.get(include=["documents", "metadatas"])
         if not result["ids"]:
             return
-        for cid, doc, meta in zip(
-            result["ids"], result["documents"], result["metadatas"]
-        ):
+        documents = result["documents"] or []
+        metadatas = result["metadatas"] or []
+        for cid, doc, meta in zip(result["ids"], documents, metadatas):
             chunk = Chunk(
-                text=doc,
-                page=meta.get("page", 0),
-                section_id=meta.get("section_id", "UNKNOWN"),
-                source_doc=meta.get("source_doc", ""),
+                text=str(doc),
+                page=int(meta.get("page", 0) or 0),  # type: ignore[arg-type]
+                section_id=str(meta.get("section_id", "UNKNOWN")),
+                source_doc=str(meta.get("source_doc", "")),
                 metadata={
                     k: v
                     for k, v in meta.items()

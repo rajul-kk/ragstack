@@ -36,8 +36,8 @@ class _HTMLTextExtractor(HTMLParser):
 
     def get_text(self) -> str:
         raw = "".join(self._parts)
-        lines = [_WS_RE.sub(" ", l).strip() for l in raw.splitlines()]
-        return "\n".join(l for l in lines if l)
+        lines = [_WS_RE.sub(" ", ln).strip() for ln in raw.splitlines()]
+        return "\n".join(ln for ln in lines if ln)
 
 
 class FinancialParser(PDFIngestor):

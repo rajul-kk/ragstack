@@ -6,10 +6,9 @@ import structlog
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
-
 from shared.config import settings
 from shared.ingestion import Chunk
-from shared.llm_client import LLMClient, _DEFAULT_MODEL
+from shared.llm_client import _DEFAULT_MODEL, LLMClient
 from shared.reranker import Reranker
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
@@ -91,7 +90,7 @@ def _run_reason_with_tools(
             ),
         ),
     )
-    return response.text
+    return response.text or ""
 
 
 # ---------------------------------------------------------------------------

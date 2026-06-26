@@ -56,7 +56,7 @@ class LLMClient:
                 latency_s = time.monotonic() - t0
                 _LLM_LATENCY.labels(model=self.model).observe(latency_s)
                 logger.info("llm_complete", model=self.model, latency_ms=round(latency_s * 1000, 1))
-                return response_model.model_validate_json(response.text)
+                return response_model.model_validate_json(response.text or "")
             except Exception as exc:
                 msg = str(exc).lower()
                 if "quota" in msg or "rate" in msg or "resource exhausted" in msg:
@@ -67,3 +67,4 @@ class LLMClient:
                 else:
                     _LLM_ERRORS.labels(model=self.model, error_type="error").inc()
                     raise
+        raise RuntimeError("LLM retries exhausted")

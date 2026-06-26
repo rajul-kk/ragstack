@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
-
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
 
@@ -36,13 +35,13 @@ def _should_retry(state: FinancialState) -> str:
     return "format"
 
 
-def build_graph() -> object:
+def build_graph() -> Any:
     g = StateGraph(FinancialState)
 
-    g.add_node("retrieve", retrieve_node)
-    g.add_node("reason",   reason_node)
-    g.add_node("verify",   verify_node)
-    g.add_node("format",   format_node)
+    g.add_node("retrieve", retrieve_node)  # type: ignore[type-var]
+    g.add_node("reason",   reason_node)    # type: ignore[type-var]
+    g.add_node("verify",   verify_node)    # type: ignore[type-var]
+    g.add_node("format",   format_node)    # type: ignore[type-var]
 
     g.set_entry_point("retrieve")
     g.add_edge("retrieve", "reason")

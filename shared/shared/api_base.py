@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import uuid
-
 import time
+import uuid
 
 import chromadb
 import structlog

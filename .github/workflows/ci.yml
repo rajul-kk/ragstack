@@ -26,6 +26,12 @@ jobs:
       - name: Install workspace dependencies
         run: uv sync --all-packages --all-extras
 
+      - name: Lint (ruff)
+        run: uv run ruff check shared/shared project_financial/project_financial project_construction/project_construction
+
+      - name: Type check (mypy)
+        run: uv run python -m mypy shared/shared project_financial/project_financial project_construction/project_construction
+
       - name: Run shared tests
         env:
           SKIP_LLM_TESTS: "1"

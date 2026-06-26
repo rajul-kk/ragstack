@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import structlog
 from pydantic import BaseModel
-
 from shared.ingestion import Chunk
 from shared.llm_client import LLMClient
 from shared.reranker import Reranker
 from shared.vectorstore import VectorStore
 
-from .prompts import FORMAT_SYSTEM, QA_SYSTEM, QA_USER, ROUTER_SYSTEM
+from .prompts import QA_SYSTEM, QA_USER, ROUTER_SYSTEM
 from .tools import GapItem, analyse_gaps, detect_conflict
 
 logger = structlog.get_logger()

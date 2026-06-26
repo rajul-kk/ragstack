@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel
-
 from shared.ingestion import Chunk
 from shared.llm_client import LLMClient
 

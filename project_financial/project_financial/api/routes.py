@@ -9,7 +9,6 @@ from queue import Queue
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-
 from shared.config import settings
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore

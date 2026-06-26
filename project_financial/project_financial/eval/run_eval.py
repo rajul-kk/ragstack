@@ -9,15 +9,13 @@ Targets: >=70% exact match, 100% citation traceability.
 from __future__ import annotations
 
 import json
-import os
 import time
 
 from datasets import load_dataset
-
-from shared.eval_runner import EvalReport, EvalRunner
+from shared.config import settings
+from shared.eval_runner import EvalRunner
 from shared.source_tracer import SourceTracer
 from shared.vectorstore import VectorStore
-from shared.config import settings
 
 from ..agent.graph import graph
 
@@ -76,7 +74,7 @@ def run():
     report = runner.run(_make_agent_fn(store, tracer))
     elapsed = time.monotonic() - t0
 
-    print(f"\n=== FinanceBench Results ===")
+    print("\n=== FinanceBench Results ===")
     print(f"Exact match:       {report.exact_match_pct:.1f}%  (target: >=70%)")
     print(f"Citation accuracy: {report.citation_accuracy_pct:.1f}%")
     print(f"Avg latency:       {report.avg_latency_ms:.0f}ms")
