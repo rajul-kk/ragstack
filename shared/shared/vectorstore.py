@@ -27,6 +27,7 @@ class VectorStore:
         self._chunks: list[Chunk] = []
         self._id_to_idx: dict[str, int] = {}
         self._bm25: Optional[BM25Okapi] = None
+        self._query_cache: dict[tuple, list[SearchResult]] = {}
         self._load_existing()
 
     # ------------------------------------------------------------------
@@ -46,6 +47,7 @@ class VectorStore:
             self._id_to_idx[cid] = len(self._chunks)
             self._chunks.append(chunk)
         self._rebuild_bm25()
+        self._query_cache.clear()
 
     def query(
         self,
@@ -55,6 +57,9 @@ class VectorStore:
     ) -> list[SearchResult]:
         if not self._chunks or self._bm25 is None:
             return []
+        cache_key = (text, top_k, tuple(sorted(filters.items())) if filters else None)
+        if cache_key in self._query_cache:
+            return self._query_cache[cache_key]
 
         n_candidates = min(top_k * 2, len(self._chunks))
 
@@ -86,10 +91,12 @@ class VectorStore:
             candidates[idx] = candidates.get(idx, 0.0) + 1.0 / (60 + rank)
 
         top = sorted(candidates.items(), key=lambda x: x[1], reverse=True)[:top_k]
-        return [
+        results = [
             SearchResult(chunk=self._chunks[idx], score=score, rank=i)
             for i, (idx, score) in enumerate(top)
         ]
+        self._query_cache[cache_key] = results
+        return results
 
     # ------------------------------------------------------------------
     # Private

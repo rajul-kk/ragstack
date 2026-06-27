@@ -20,6 +20,7 @@ logger = structlog.get_logger()
 
 _llm = LLMClient()
 _reranker = Reranker()
+_reranker.warm()
 
 _NUMBER_RE = re.compile(r"\$?([\d,]+\.?\d*)")
 _YEAR_RE = re.compile(r"^(19|20)\d{2}$")

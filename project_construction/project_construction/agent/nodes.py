@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+
 import structlog
 from pydantic import BaseModel
 from shared.ingestion import Chunk
@@ -13,6 +15,7 @@ from .tools import GapItem, analyse_gaps, detect_conflict
 logger = structlog.get_logger()
 _llm = LLMClient()
 _reranker = Reranker()
+_reranker.warm()
 
 
 # ---------------------------------------------------------------------------
@@ -25,6 +28,7 @@ class _RouterResult(BaseModel):
     project_description: str | None
 
 
+@functools.lru_cache(maxsize=512)
 def classify_question(question: str) -> tuple[str, list[str], str | None]:
     result = _llm.complete(
         system=ROUTER_SYSTEM,

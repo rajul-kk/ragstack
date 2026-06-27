@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import threading
+
 import structlog
 
 logger = structlog.get_logger()
@@ -33,6 +35,10 @@ class Reranker:
                 self._available = False
                 logger.warning("reranker_unavailable", reason="sentence-transformers not installed")
         return self._model
+
+    def warm(self) -> None:
+        """Trigger model load in a background thread so the first query isn't slow."""
+        threading.Thread(target=self._get_model, daemon=True).start()
 
     def rerank(self, query: str, results: list, top_k: int) -> list:
         if not results:
