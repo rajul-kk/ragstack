@@ -399,6 +399,74 @@ def test_metrics_endpoint_exposed(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# Rate limiting middleware
+# ---------------------------------------------------------------------------
+
+def test_rate_limit_middleware_blocks_after_limit(tmp_path):
+    """After RPM requests, the next one gets 429."""
+    from unittest.mock import patch, MagicMock
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+    import shared.api_base as api_base_mod
+
+    mock_settings = MagicMock()
+    mock_settings.api_key = ""
+    mock_settings.rate_limit_rpm = 3
+    mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
+
+    with patch.object(api_base_mod, "settings", mock_settings):
+        app = api_base_mod.create_app("Test App")
+        r = APIRouter()
+
+        @r.get("/work")
+        def _work():
+            return {"ok": True}
+
+        app.include_router(r)
+        client = TestClient(app, raise_server_exceptions=False)
+
+        for _ in range(3):
+            resp = client.get("/work")
+            assert resp.status_code == 200
+
+        resp = client.get("/work")
+        assert resp.status_code == 429
+        assert "Retry-After" in resp.headers
+
+        # /health is never rate-limited
+        resp = client.get("/health")
+        assert resp.status_code == 200
+
+
+def test_rate_limit_disabled_when_zero(tmp_path):
+    """RATE_LIMIT_RPM=0 disables rate limiting entirely."""
+    from unittest.mock import patch, MagicMock
+    from fastapi import APIRouter
+    from fastapi.testclient import TestClient
+    import shared.api_base as api_base_mod
+
+    mock_settings = MagicMock()
+    mock_settings.api_key = ""
+    mock_settings.rate_limit_rpm = 0
+    mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
+
+    with patch.object(api_base_mod, "settings", mock_settings):
+        app = api_base_mod.create_app("Test App")
+        r = APIRouter()
+
+        @r.get("/work")
+        def _work():
+            return {"ok": True}
+
+        app.include_router(r)
+        client = TestClient(app)
+
+        for _ in range(20):
+            resp = client.get("/work")
+            assert resp.status_code == 200
+
+
+# ---------------------------------------------------------------------------
 # Streaming endpoint
 # ---------------------------------------------------------------------------
 

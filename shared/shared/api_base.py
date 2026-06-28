@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections import defaultdict
 
 import chromadb
 import structlog
@@ -39,6 +40,26 @@ def create_app(title: str) -> FastAPI:
     )
 
     _UNPROTECTED = {"/health", "/metrics"}
+    _ip_timestamps: dict[str, list[float]] = defaultdict(list)
+    _RPM_WINDOW = 60.0
+
+    @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        rpm = settings.rate_limit_rpm
+        if rpm > 0 and request.url.path not in _UNPROTECTED:
+            ip = request.client.host if request.client else "unknown"
+            now = time.monotonic()
+            cutoff = now - _RPM_WINDOW
+            _ip_timestamps[ip] = [t for t in _ip_timestamps[ip] if t > cutoff]
+            if len(_ip_timestamps[ip]) >= rpm:
+                return Response(
+                    content='{"detail":"Rate limit exceeded"}',
+                    status_code=429,
+                    media_type="application/json",
+                    headers={"Retry-After": "60"},
+                )
+            _ip_timestamps[ip].append(now)
+        return await call_next(request)
 
     @app.middleware("http")
     async def auth_middleware(request: Request, call_next):
