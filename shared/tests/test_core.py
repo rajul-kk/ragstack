@@ -199,7 +199,7 @@ def test_api_base_health(tmp_path):
     assert data["status"] == "ok"
     assert data["chroma_status"] == "ok"
     assert "model" in data
-    assert "chroma_dir" in data
+    assert "chroma_dir" not in data
     assert "X-Request-ID" in response.headers
 
 
@@ -327,6 +327,8 @@ def test_auth_middleware_rejects_missing_key(tmp_path):
 
     mock_settings = MagicMock()
     mock_settings.api_key = "secret"
+    mock_settings.rate_limit_rpm = 0
+    mock_settings.trusted_proxy = ""
     mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
 
     with patch.object(api_base_mod, "settings", mock_settings):
@@ -366,6 +368,8 @@ def test_auth_middleware_skipped_when_no_key(tmp_path):
 
     mock_settings = MagicMock()
     mock_settings.api_key = ""
+    mock_settings.rate_limit_rpm = 0
+    mock_settings.trusted_proxy = ""
     mock_settings.chroma_persist_dir = str(tmp_path / "chroma")
 
     with patch.object(api_base_mod, "settings", mock_settings):

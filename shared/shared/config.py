@@ -9,6 +9,9 @@ class Config(BaseSettings):
     gemini_api_key: str = ""
     api_key: str = ""
     rate_limit_rpm: int = 60
+    trusted_proxy: str = ""
+    ingest_root: str = ""
+    edgar_email: str = "contact@example.com"
     chroma_persist_dir: str = "./data/chroma"
     chunk_size: int = 800
     chunk_overlap: int = 150

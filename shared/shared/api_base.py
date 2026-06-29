@@ -35,19 +35,29 @@ def create_app(title: str) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-API-Key"],
     )
 
     _UNPROTECTED = {"/health", "/metrics"}
     _ip_timestamps: dict[str, list[float]] = defaultdict(list)
     _RPM_WINDOW = 60.0
 
+    if not settings.api_key:
+        logger.warning("api_key_not_set", note="all endpoints publicly accessible — set API_KEY in production")
+
+    def _client_ip(request: Request) -> str:
+        if settings.trusted_proxy and request.client and request.client.host == settings.trusted_proxy:
+            forwarded = request.headers.get("X-Forwarded-For", "")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return request.client.host if request.client else "unknown"
+
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
         rpm = settings.rate_limit_rpm
         if rpm > 0 and request.url.path not in _UNPROTECTED:
-            ip = request.client.host if request.client else "unknown"
+            ip = _client_ip(request)
             now = time.monotonic()
             cutoff = now - _RPM_WINDOW
             _ip_timestamps[ip] = [t for t in _ip_timestamps[ip] if t > cutoff]
@@ -104,7 +114,6 @@ def create_app(title: str) -> FastAPI:
         return {
             "status": "ok" if chroma_status == "ok" else "degraded",
             "model": _DEFAULT_MODEL,
-            "chroma_dir": settings.chroma_persist_dir,
             "chroma_status": chroma_status,
         }
 

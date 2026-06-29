@@ -40,6 +40,9 @@ class QueryResponse(BaseModel):
     latency_ms: float
 
 
+_VALID_DOC_TYPES = {"OSHA", "NFPA", "IBC"}
+
+
 class IngestRequest(BaseModel):
     pdf_path: str
     doc_type: str  # "OSHA", "NFPA", or "IBC"
@@ -137,7 +140,14 @@ async def query_stream(req: QueryRequest):
 
 @router.post("/ingest", response_model=IngestResponse)
 def ingest(req: IngestRequest):
-    pdf_path = Path(req.pdf_path)
+    if req.doc_type not in _VALID_DOC_TYPES:
+        raise HTTPException(status_code=422, detail=f"doc_type must be one of {sorted(_VALID_DOC_TYPES)}")
+
+    pdf_path = Path(req.pdf_path).resolve()
+    if settings.ingest_root:
+        allowed = Path(settings.ingest_root).resolve()
+        if not pdf_path.is_relative_to(allowed):
+            raise HTTPException(status_code=400, detail="pdf_path is outside the allowed ingest directory")
     if not pdf_path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {req.pdf_path}")
 

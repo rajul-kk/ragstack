@@ -11,6 +11,10 @@ COPY project_construction/ project_construction/
 
 RUN uv sync --all-packages --no-dev --frozen
 
-RUN mkdir -p data/chroma data/filings
+RUN mkdir -p data/chroma data/filings data/uploads && \
+    useradd -m -u 1000 app && \
+    chown -R app:app /app
+
+USER app
 
 EXPOSE 8000
