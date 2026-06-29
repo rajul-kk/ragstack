@@ -55,7 +55,9 @@ def _check_number_in_chunks(number: str, chunks: list[Chunk]) -> bool:
 def _chunks_to_str(chunks: list[Chunk]) -> str:
     parts = []
     for c in chunks:
-        parts.append(f"[{c.section_id}:p.{c.page}] {c.text}")
+        parts.append(
+            f'<source_chunk id="{c.section_id}:p.{c.page}">\n{c.text}\n</source_chunk>'
+        )
     return "\n\n".join(parts)
 
 

@@ -69,7 +69,7 @@ class _GapAnalysisResult(BaseModel):
 
 def analyse_gaps(project_description: str, chunks: list[Chunk]) -> list[GapItem]:
     chunks_text = "\n\n".join(
-        f"[{c.metadata.get('doc_type', 'DOC')}:{c.section_id}] {c.text}"
+        f'<source_chunk id="{c.metadata.get("doc_type", "DOC")}:{c.section_id}">\n{c.text}\n</source_chunk>'
         for c in chunks
     )
     result = _llm.complete(

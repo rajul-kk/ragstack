@@ -72,7 +72,7 @@ def qa_node(state: dict) -> dict:
         chunks = [r.chunk for r in results]
 
         chunks_text = "\n\n".join(
-            f"[{c.metadata.get('doc_type', 'DOC')}:{c.section_id}:p.{c.page}] {c.text}"
+            f'<source_chunk id="{c.metadata.get("doc_type", "DOC")}:{c.section_id}:p.{c.page}">\n{c.text}\n</source_chunk>'
             for c in chunks
         )
 
