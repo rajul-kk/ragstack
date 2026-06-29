@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from sec_edgar_downloader import Downloader
+from shared.config import settings
 
 _DEFAULT_CACHE = Path("./data/filings")
 _TICKER_RE = re.compile(r"^[A-Z]{1,5}$")
@@ -13,7 +14,6 @@ def download_10k(
     ticker: str,
     year: int,
     cache_dir: Path = _DEFAULT_CACHE,
-    email: str = "agent@example.com",
 ) -> list[Path]:
     """Download 10-K filing for ticker/year if not already cached.
 
@@ -35,7 +35,7 @@ def download_10k(
     if existing:
         return existing
 
-    dl = Downloader(company_name="RAGAgent", email_address=email,
+    dl = Downloader(company_name="RAGAgent", email_address=settings.edgar_email,
                     download_folder=str(cache_dir))
     dl.get("10-K", ticker, after=f"{year}-01-01", before=f"{year}-12-31",
            download_details=True)
