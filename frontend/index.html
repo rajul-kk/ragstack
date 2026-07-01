@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Agents</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #6c8ef5;
+      --accent-dim: #3d4f8a;
+      --text: #e2e4ef;
+      --text-dim: #7b7f9e;
+      --success: #4ade80;
+      --warn: #facc15;
+      --error: #f87171;
+      --stream-bg: #111420;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 28px;
+    }
+
+    /* Config bar */
+    .config-bar {
+      display: flex;
+      gap: 10px;
+      max-width: 900px;
+      margin: 0 auto 20px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .config-bar label { font-size: 0.78rem; color: var(--text-dim); white-space: nowrap; }
+
+    .config-bar input {
+      flex: 1;
+      min-width: 120px;
+      padding: 6px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.82rem;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      max-width: 900px;
+      margin: 0 auto 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      padding: 10px 24px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Panels */
+    .panel {
+      display: none;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 0;
+    }
+
+    .panel.active { display: block; }
+
+    /* Form */
+    .form-grid {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 120px;
+    }
+
+    label {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    input[type="text"], input[type="number"], textarea, select {
+      padding: 9px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent-dim);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .btn {
+      padding: 9px 20px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+      align-self: flex-end;
+    }
+
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn:not(:disabled):hover { opacity: 0.85; }
+
+    /* Stream output */
+    .stream-box {
+      background: var(--stream-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      min-height: 200px;
+      font-family: 'Menlo', 'Consolas', monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      overflow-y: auto;
+      max-height: 520px;
+    }
+
+    .stream-box:empty::before {
+      content: 'Response will appear here…';
+      color: var(--text-dim);
+    }
+
+    .event-line {
+      padding: 3px 0;
+      border-bottom: 1px solid #1e2135;
+    }
+
+    .event-line:last-child { border-bottom: none; }
+
+    .ev-tag {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-right: 6px;
+    }
+
+    .ev-retrieved { background: #1d3a5f; color: #60a5fa; }
+    .ev-reasoning { background: #2d2a14; color: var(--warn); }
+    .ev-verified  { background: #142d1f; color: var(--success); }
+    .ev-routed    { background: #1d3a5f; color: #60a5fa; }
+    .ev-done      { background: #1a2d1a; color: var(--success); }
+    .ev-error     { background: #3d1414; color: var(--error); }
+
+    .answer-block {
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.65;
+      font-family: inherit;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .citations-block {
+      margin-top: 8px;
+    }
+
+    .citations-block summary {
+      cursor: pointer;
+      color: var(--text-dim);
+      font-size: 0.8rem;
+      user-select: none;
+    }
+
+    .citations-block ul {
+      margin: 6px 0 0 16px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.7;
+    }
+
+    .conflicts-block {
+      margin-top: 8px;
+    }
+
+    .conflict-item {
+      padding: 8px 10px;
+      background: #2a1a14;
+      border-left: 3px solid var(--error);
+      border-radius: 4px;
+      margin-top: 6px;
+      font-size: 0.82rem;
+    }
+
+    .gap-item {
+      padding: 6px 10px;
+      background: #1a1f2a;
+      border-left: 3px solid var(--warn);
+      border-radius: 4px;
+      margin-top: 6px;
+      font-size: 0.82rem;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .meta-chip {
+      padding: 2px 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--accent-dim);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<h1>RAG Agents</h1>
+<p class="subtitle">Financial Reasoning &amp; Construction Compliance</p>
+
+<div class="config-bar">
+  <label>Financial API</label>
+  <input id="cfg-financial-url" type="text" value="http://localhost:8001" />
+  <label>Construction API</label>
+  <input id="cfg-construction-url" type="text" value="http://localhost:8002" />
+  <label>API Key</label>
+  <input id="cfg-api-key" type="text" placeholder="leave blank if unset" />
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('financial', this)">Financial</button>
+  <button class="tab-btn" onclick="switchTab('construction', this)">Construction</button>
+</div>
+
+<!-- ── Financial panel ───────────────────────────────────────────── -->
+<div id="panel-financial" class="panel active">
+  <div class="form-grid">
+    <div class="form-row">
+      <div class="form-group" style="max-width:140px">
+        <label for="f-ticker">Ticker</label>
+        <input id="f-ticker" type="text" value="AAPL" maxlength="5" />
+      </div>
+      <div class="form-group" style="max-width:100px">
+        <label for="f-year">Year</label>
+        <input id="f-year" type="number" value="2023" min="2000" max="2030" />
+      </div>
+      <div class="form-group">
+        <label for="f-question">Question</label>
+        <input id="f-question" type="text" value="What was Apple's total revenue in FY2023?" />
+      </div>
+      <button class="btn" id="f-btn" onclick="askFinancial()">Ask</button>
+    </div>
+  </div>
+  <div class="stream-box" id="f-output"></div>
+</div>
+
+<!-- ── Construction panel ────────────────────────────────────────── -->
+<div id="panel-construction" class="panel">
+  <div class="form-grid">
+    <div class="form-row">
+      <div class="form-group" style="max-width:140px">
+        <label for="c-mode">Mode</label>
+        <select id="c-mode">
+          <option value="auto" selected>Auto</option>
+          <option value="qa">Q&amp;A</option>
+          <option value="conflict">Conflict</option>
+          <option value="gap">Gap</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="c-question">Question</label>
+        <input id="c-question" type="text" value="What are the fire egress requirements for a 10-story office building?" />
+      </div>
+      <button class="btn" id="c-btn" onclick="askConstruction()">Ask</button>
+    </div>
+    <div class="form-group">
+      <label for="c-project">Project description (optional, used for gap analysis)</label>
+      <textarea id="c-project" placeholder="Describe the construction project…"></textarea>
+    </div>
+  </div>
+  <div class="stream-box" id="c-output"></div>
+</div>
+
+<script>
+  function switchTab(name, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function headers() {
+    const key = document.getElementById('cfg-api-key').value.trim();
+    const h = { 'Content-Type': 'application/json' };
+    if (key) h['X-API-Key'] = key;
+    return h;
+  }
+
+  function el(tag, cls, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+
+  function evLine(evName, content) {
+    const line = el('div', 'event-line');
+    const tag = el('span', 'ev-tag ev-' + evName, evName);
+    line.appendChild(tag);
+    line.appendChild(document.createTextNode(content));
+    return line;
+  }
+
+  async function streamNDJSON(url, body, outputId, onEvent) {
+    const out = document.getElementById(outputId);
+    out.innerHTML = '';
+    out.appendChild(evLine('reasoning', ' connecting…').querySelector
+      ? (() => { const d = el('div','event-line'); d.innerHTML = '<span class="spinner"></span> connecting…'; return d; })()
+      : null
+    );
+    // Replace placeholder
+    out.innerHTML = '';
+    const connectLine = el('div', 'event-line');
+    connectLine.innerHTML = '<span class="spinner"></span> connecting…';
+    out.appendChild(connectLine);
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: headers(),
+      body: JSON.stringify(body),
+    });
+
+    if (!resp.ok) {
+      out.innerHTML = '';
+      const errText = await resp.text();
+      out.appendChild(evLine('error', ` HTTP ${resp.status} — ${errText}`));
+      return;
+    }
+
+    out.innerHTML = '';
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop(); // keep incomplete line
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        try {
+          const ev = JSON.parse(line);
+          onEvent(out, ev);
+        } catch {
+          out.appendChild(evLine('error', ' parse error: ' + raw));
+        }
+      }
+    }
+  }
+
+  // ── Financial ──
+  async function askFinancial() {
+    const btn = document.getElementById('f-btn');
+    btn.disabled = true;
+    try {
+      const base = document.getElementById('cfg-financial-url').value.replace(/\/$/, '');
+      await streamNDJSON(
+        base + '/financial/query/stream',
+        {
+          ticker: document.getElementById('f-ticker').value.trim().toUpperCase(),
+          year: parseInt(document.getElementById('f-year').value),
+          question: document.getElementById('f-question').value.trim(),
+        },
+        'f-output',
+        renderFinancialEvent
+      );
+    } catch (err) {
+      const out = document.getElementById('f-output');
+      out.innerHTML = '';
+      out.appendChild(evLine('error', ' ' + err.message));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderFinancialEvent(out, ev) {
+    if (ev.event === 'retrieved') {
+      out.appendChild(evLine('retrieved', ` retrieved ${ev.chunk_count} chunks`));
+    } else if (ev.event === 'reasoning') {
+      out.appendChild(evLine('reasoning', ` reasoning (attempt ${ev.attempt + 1})`));
+    } else if (ev.event === 'verified') {
+      out.appendChild(evLine('verified', ` verified ${ev.verified} numbers — ${ev.unverified} unverified`));
+    } else if (ev.event === 'done') {
+      out.appendChild(evLine('done', ' answer ready'));
+
+      const ans = el('div', 'answer-block', escapeHtml(ev.answer || '(no answer)'));
+      out.appendChild(ans);
+
+      if (ev.citations && ev.citations.length > 0) {
+        const det = el('details', 'citations-block');
+        det.innerHTML = `<summary>${ev.citations.length} citation(s)</summary>`;
+        const ul = el('ul');
+        ev.citations.forEach(c => {
+          const li = el('li', null, escapeHtml(c));
+          ul.appendChild(li);
+        });
+        det.appendChild(ul);
+        out.appendChild(det);
+      }
+    }
+  }
+
+  // ── Construction ──
+  async function askConstruction() {
+    const btn = document.getElementById('c-btn');
+    btn.disabled = true;
+    try {
+      const base = document.getElementById('cfg-construction-url').value.replace(/\/$/, '');
+      await streamNDJSON(
+        base + '/construction/query/stream',
+        {
+          question: document.getElementById('c-question').value.trim(),
+          mode: document.getElementById('c-mode').value,
+          project_description: document.getElementById('c-project').value.trim() || null,
+        },
+        'c-output',
+        renderConstructionEvent
+      );
+    } catch (err) {
+      const out = document.getElementById('c-output');
+      out.innerHTML = '';
+      out.appendChild(evLine('error', ' ' + err.message));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderConstructionEvent(out, ev) {
+    if (ev.event === 'routed') {
+      out.appendChild(evLine('routed', ` mode → ${ev.mode}`));
+    } else if (ev.event === 'done') {
+      out.appendChild(evLine('done', ` answer ready (confidence: ${(ev.confidence * 100).toFixed(0)}%)`));
+
+      const ans = el('div', 'answer-block', escapeHtml(ev.answer || '(no answer)'));
+      out.appendChild(ans);
+
+      if (ev.conflicts && ev.conflicts.length > 0) {
+        const sec = el('div', 'conflicts-block');
+        sec.appendChild(el('div', null, `<strong style="color:var(--error);font-size:0.8rem">⚠ ${ev.conflicts.length} conflict(s)</strong>`));
+        ev.conflicts.forEach(c => {
+          const d = el('div', 'conflict-item', escapeHtml(typeof c === 'string' ? c : JSON.stringify(c)));
+          sec.appendChild(d);
+        });
+        out.appendChild(sec);
+      }
+
+      if (ev.gap_checklist && ev.gap_checklist.length > 0) {
+        const sec = el('div');
+        sec.appendChild(el('div', null, `<strong style="color:var(--warn);font-size:0.8rem;display:block;margin-top:8px">▶ Gap checklist</strong>`));
+        ev.gap_checklist.forEach(g => {
+          const d = el('div', 'gap-item', escapeHtml(typeof g === 'string' ? g : JSON.stringify(g)));
+          sec.appendChild(d);
+        });
+        out.appendChild(sec);
+      }
+
+      if (ev.citations && ev.citations.length > 0) {
+        const det = el('details', 'citations-block');
+        det.innerHTML = `<summary>${ev.citations.length} citation(s)</summary>`;
+        const ul = el('ul');
+        ev.citations.forEach(c => {
+          const li = el('li', null, escapeHtml(c));
+          ul.appendChild(li);
+        });
+        det.appendChild(ul);
+        out.appendChild(det);
+      }
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Submit on Enter in single-line inputs
+  document.getElementById('f-question').addEventListener('keydown', e => { if (e.key === 'Enter') askFinancial(); });
+  document.getElementById('c-question').addEventListener('keydown', e => { if (e.key === 'Enter') askConstruction(); });
+</script>
+</body>
+</html>
