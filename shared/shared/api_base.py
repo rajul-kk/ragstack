@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+import os
+import sys
 import time
 import uuid
 from collections import defaultdict
@@ -13,6 +16,23 @@ from prometheus_client import Counter, Histogram, make_asgi_app
 from .config import settings
 from .llm_client import _DEFAULT_MODEL
 
+
+def _configure_structlog() -> None:
+    _pretty = sys.stderr.isatty() or os.environ.get("LOG_FORMAT", "").lower() == "pretty"
+    structlog.configure(
+        processors=[
+            structlog.contextvars.merge_contextvars,
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.dev.ConsoleRenderer() if _pretty else structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(logging.INFO),
+        logger_factory=structlog.PrintLoggerFactory(),
+        cache_logger_on_first_use=True,
+    )
+
+
+_configure_structlog()
 logger = structlog.get_logger()
 
 _HTTP_LATENCY = Histogram(
